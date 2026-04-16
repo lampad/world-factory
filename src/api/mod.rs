@@ -2,7 +2,6 @@
 //!
 //! REST API for world generation and management.
 
-pub mod routes;
 pub mod handlers;
 
 use axum::{

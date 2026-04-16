@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::AppState;
 use crate::config::WorldConfig;
 use crate::persistence::{Storage, WorldMetadata, StorageError};
+use axum::response::Response;
 
 /// World generation request
 #[derive(serde::Deserialize)]
@@ -54,7 +55,7 @@ pub async fn create_world(
     // For now, create a placeholder world
     let mesh = crate::world::entities::PolygonMesh::new(config.dimensions.width, config.dimensions.height);
     let geo = crate::world::entities::Geography::new(mesh);
-    let planet = crate::world::Planet::new(req.name.clone(), geo);
+    let planet = crate::world::entities::Planet::new(req.name.clone(), geo);
 
     let seed = rand::random();
     let world = crate::world::World::new(req.name.clone(), config, planet, seed);
@@ -62,7 +63,14 @@ pub async fn create_world(
     let storage = state.storage.read().await;
     storage.save(&world)?;
 
-    Ok(Json(world.metadata()))
+    Ok(Json(crate::persistence::WorldMetadata {
+        id: world.id,
+        name: world.name.clone(),
+        created_at: world.created_at,
+        updated_at: world.updated_at,
+        current_year: world.current_year,
+        config: world.config.clone(),
+    }))
 }
 
 /// List all worlds
@@ -98,7 +106,7 @@ pub async fn delete_world(
 pub async fn get_planet(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Result<Json<crate::world::Planet>, StorageError> {
+) -> Result<Json<crate::world::entities::Planet>, StorageError> {
     let storage = state.storage.read().await;
     let world = storage.load(id)?;
     Ok(Json(world.planet))

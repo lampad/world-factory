@@ -98,6 +98,18 @@ pub struct WorldMetadata {
 }
 
 impl WorldMetadata {
+    /// Create from World
+    pub fn from_world(world: &World) -> Self {
+        WorldMetadata {
+            id: world.id,
+            name: world.name.clone(),
+            created_at: world.created_at,
+            updated_at: world.updated_at,
+            current_year: world.current_year,
+            config: world.config.clone(),
+        }
+    }
+
     /// Get a summary description
     pub fn summary(&self) -> String {
         format!(
@@ -116,11 +128,11 @@ mod tests {
 
     #[test]
     fn test_world_creation() {
-        let mesh = PolygonMesh::new(4, 4);
-        let geo = super::entities::Geography::new(mesh);
-        let planet = Planet::new("Test World".to_string(), geo);
+        let mesh = crate::world::entities::PolygonMesh::new(4, 4);
+        let geo = crate::world::entities::Geography::new(mesh);
+        let planet = crate::world::entities::Planet::new("Test World".to_string(), geo);
 
-        let config = super::config::WorldConfig::default();
+        let config = crate::config::WorldConfig::default();
         let world = World::new("My World".to_string(), config, planet, 12345);
 
         assert_eq!(world.name, "My World");
@@ -129,11 +141,11 @@ mod tests {
 
     #[test]
     fn test_advance_time() {
-        let mesh = PolygonMesh::new(4, 4);
-        let geo = super::entities::Geography::new(mesh);
-        let planet = Planet::new("Test".to_string(), geo);
+        let mesh = crate::world::entities::PolygonMesh::new(4, 4);
+        let geo = crate::world::entities::Geography::new(mesh);
+        let planet = crate::world::entities::Planet::new("Test".to_string(), geo);
 
-        let config = super::config::WorldConfig::default();
+        let config = crate::config::WorldConfig::default();
         let mut world = World::new("Test".to_string(), config, planet, 12345);
 
         world.advance_time(100);

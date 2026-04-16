@@ -205,10 +205,10 @@ impl BoundingBox {
         let mut max_y = f64::MIN;
 
         for p in points {
-            min_x = min_x.min(*p.x);
-            min_y = min_y.min(*p.y);
-            max_x = max_x.max(*p.x);
-            max_y = max_y.max(*p.y);
+            min_x = min_x.min(p.x);
+            min_y = min_y.min(p.y);
+            max_x = max_x.max(p.x);
+            max_y = max_y.max(p.y);
         }
 
         Some(Self {

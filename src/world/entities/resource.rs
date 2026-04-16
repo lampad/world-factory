@@ -142,7 +142,7 @@ impl ResourceType {
             ResourceType::Iron | ResourceType::Copper | ResourceType::Stone => {
                 if matches!(biome, BiomeType::Mountain | BiomeType::Alpine) {
                     2.0
-                } else if matches!(biome, BiomeType::Hills | BiomeType::Woodland) {
+                } else if matches!(biome, BiomeType::Woodland | BiomeType::TemperateSeasonalForest) {
                     1.5
                 } else {
                     0.5
@@ -162,8 +162,8 @@ impl ResourceType {
                     biome,
                     BiomeType::Taiga
                         | BiomeType::Woodland
-                        | BiomeType::Swamp
                         | BiomeType::TemperateForest
+                        | BiomeType::TemperateSeasonalForest
                 ) {
                     2.0
                 } else {
@@ -172,7 +172,7 @@ impl ResourceType {
             }
 
             ResourceType::Oil | ResourceType::NaturalGas => {
-                if matches!(biome, BiomeType::Swamp | BiomeType::Coastal | BiomeType::Ocean) {
+                if matches!(biome, BiomeType::TemperateForest | BiomeType::Coastal | BiomeType::Ocean) {
                     2.5
                 } else {
                     0.2
@@ -182,7 +182,7 @@ impl ResourceType {
             ResourceType::Clay => {
                 if matches!(
                     biome,
-                    BiomeType::Swamp
+                    BiomeType::TemperateForest
                         | BiomeType::Lake
                         | BiomeType::Freshwater
                         | BiomeType::Grassland
@@ -248,7 +248,7 @@ impl ResourceType {
                     biome,
                     BiomeType::Grassland
                         | BiomeType::TemperateSeasonalForest
-                        | BiomeType::Savanna
+                        | BiomeType::TemperateForest
                 ) {
                     2.0
                 } else {
@@ -272,7 +272,7 @@ impl ResourceType {
             ResourceType::Freshwater | ResourceType::UndergroundWater => 1.0,
 
             ResourceType::Sulfur => {
-                if matches!(biome, BiomeType::Volcanic | BiomeType::Mountain) {
+                if matches!(biome, BiomeType::Alpine | BiomeType::Mountain) {
                     2.5
                 } else {
                     0.3
@@ -350,6 +350,7 @@ pub struct Resource {
 impl Resource {
     /// Create a new resource
     pub fn new(resource_type: ResourceType, polygon_id: u32, abundance: f64, is_surface: bool) -> Self {
+        let depth: f64 = if is_surface { 0.0 } else { 0.5 };
         // Accessibility based on abundance and surface
         let accessibility = if is_surface {
             abundance * 0.9
@@ -362,7 +363,7 @@ impl Resource {
             polygon_id,
             abundance,
             is_surface,
-            depth: if is_surface { 0.0 } else { 0.5 },
+            depth,
             accessibility,
         }
     }

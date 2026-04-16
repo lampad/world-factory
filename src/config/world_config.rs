@@ -19,6 +19,7 @@ pub struct WorldConfig {
     pub dimensions: DimensionConfig,
 
     /// Time configuration
+    #[serde(default)]
     pub time: TimeConfig,
 
     /// Geography settings

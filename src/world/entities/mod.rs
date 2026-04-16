@@ -8,6 +8,6 @@ pub mod biome;
 pub mod resource;
 
 pub use polygon::{Point2D, BoundingBox, Polygon, PolygonMesh};
-pub use planet::{Planet, Geography, TectonicPlate, PlateBoundary};
+pub use planet::{Planet, Geography, TectonicPlate, PlateBoundary, PlateType, PlateBoundaryType};
 pub use biome::{BiomeType, Biome, ClimateZone};
 pub use resource::{ResourceType, Resource, ResourceDeposit};

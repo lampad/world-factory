@@ -1,5 +1,27 @@
 # World Factory - Task Breakdown
 
+> **Current Status (as of April 2026)**
+> - **Branch:** main (phase 1 work-in-progress)
+> - **Build:** Compiles successfully (`cargo build`)
+> - **Tests:** 31/33 passing (2 Voronoi-related failures are algorithmic, not compilation)
+> - **Server:** Runs on port 8080 (`cargo run`)
+> - **Storage:** Works (tarball .wfw format with gzip)
+> - **API:** Basic CRUD endpoints + map data endpoint (placeholder generation in handlers.rs)
+>
+> **Known Issues:**
+> 1. **Voronoi algorithm** - `compute_voronoi_cell_edges()` produces polygons with <3 vertices that get filtered. Affects `test_voronoi_mesh_generation` and `test_geography_generation`. Needs proper Fortune's algorithm or `vorocaine` crate.
+> 2. **World generation not wired** - API handlers create empty mesh (no GeographyGenerator invocation yet). Line 54-61 in handlers.rs is TODO.
+>
+> **Key Files:**
+> - `src/world/generation/voronoi.rs` - Voronoi polygon generation (issue here)
+> - `src/world/generation/geography.rs` - GeographyGenerator (depends on Voronoi)
+> - `src/api/handlers.rs` - API handlers (TODO: wire up generation)
+> - `src/persistence/storage.rs` - tarball storage (working)
+>
+> **Rust Toolchain:** Installed via `mise install rust`. Verify with `cargo --version`.
+
+---
+
 This document breaks down the implementation into digestible tasks for agent-based collaboration. Each task should be completable by a single agent in 1-3 days of work.
 
 ---
@@ -12,7 +34,7 @@ This document breaks down the implementation into digestible tasks for agent-bas
 ```
 Owner: Any agent
 Dependencies: None
-Status: Pre-flight
+Status: Complete
 ```
 - Create `Cargo.toml` with workspace configuration
 - Set up basic directory structure per SPEC.md Section 10
@@ -24,7 +46,7 @@ Status: Pre-flight
 ```
 Owner: Any agent
 Dependencies: 1.1.1
-Status: Blocked
+Status: Complete
 ```
 - Create `src/config/mod.rs`
 - Define `WorldConfig` struct matching SPEC.md Section 9.1
@@ -36,7 +58,7 @@ Status: Blocked
 ```
 Owner: Any agent
 Dependencies: 1.1.1
-Status: Blocked
+Status: Complete
 ```
 - Create storage directory (`~/.world-factory/worlds/`)
 - Implement `list_worlds()`, `get_world_path()` utilities
@@ -51,7 +73,7 @@ Status: Blocked
 ```
 Owner: Any agent
 Dependencies: 1.1.1
-Status: Blocked
+Status: Complete (algorithmic issues remain)
 ```
 - Define `Polygon` struct with vertices, centroid, neighbors
 - Define `PolygonMesh` collection type
@@ -63,7 +85,7 @@ Status: Blocked
 ```
 Owner: Any agent
 Dependencies: 1.2.1
-Status: Blocked
+Status: Complete
 ```
 - Define `Elevation`, `Temperature`, `Precipitation`, `Drainage` types
 - Define `TectonicPlate` struct with boundaries
@@ -75,7 +97,7 @@ Status: Blocked
 ```
 Owner: Any agent
 Dependencies: 1.2.2
-Status: Blocked
+Status: Complete
 ```
 - Define `BiomeType` enum (TropicalRainforest, Desert, Tundra, etc.)
 - Define `ClimateZone` enum
@@ -91,19 +113,21 @@ Status: Blocked
 ```
 Owner: Geography specialist
 Dependencies: 1.2.1
-Status: Blocked
+Status: In Progress (algorithmic issues)
 ```
 - Implement Fortune's algorithm or use `delaunator` crate
 - Generate Voronoi from seed points
 - Clip to world boundaries (rectangle)
 - Return polygon mesh with neighbor relationships
 - Reference: SPEC.md Section 3.A.1
+- NOTE: Current simplified implementation produces degenerate polygons (< 3 vertices)
+  that get filtered, resulting in fewer polygons than requested. Needs proper algorithm.
 
 **Task 1.3.2: Lloyd Relaxation**
 ```
 Owner: Geography specialist
 Dependencies: 1.3.1
-Status: Blocked
+Status: Blocked (depends on 1.3.1)
 ```
 - Implement centroid calculation for polygons
 - Implement iterative relaxation (1-2 iterations)
@@ -114,7 +138,7 @@ Status: Blocked
 ```
 Owner: Geography specialist
 Dependencies: 1.3.2
-Status: Blocked
+Status: Blocked (depends on 1.3.1)
 ```
 - Implement distance-from-coastline elevation (graph-based)
 - Assign coastal polygons elevation = 0
@@ -257,12 +281,16 @@ Status: Blocked
 ```
 Owner: Any agent
 Dependencies: All 1.x tasks
-Status: Blocked
+Status: In Progress
 ```
 - Write integration test that generates a 64x64 world
 - Verify all components are populated
 - Verify planet is earthlike (oceans, continents, varied biomes)
 - Measure generation time (target: < 30 seconds)
+- KNOWN ISSUE: 2 Voronoi-related tests failing due to degenerate polygon generation
+  - `test_voronoi_mesh_generation`: mesh.len() < 50 (expected > 50 out of 64 seeds)
+  - `test_geography_generation`: biomes HashMap empty (downstream of Voronoi failure)
+  - Root cause: `compute_voronoi_cell_edges()` produces polygons with <3 vertices that get filtered
 
 ---
 
@@ -766,26 +794,26 @@ Status: Blocked
 
 | Phase | Task | Status | Dependencies |
 |-------|------|--------|--------------|
-| 1.1.1 | Initialize Rust Project | Pre-flight | - |
-| 1.1.2 | Configuration System | Pre-flight | 1.1.1 |
-| 1.1.3 | Storage Directory | Pre-flight | 1.1.1 |
-| 1.2.1 | Polygon & Mesh Types | Pre-flight | 1.1.1 |
-| 1.2.2 | Planet & Geography Types | Pre-flight | 1.2.1 |
-| 1.2.3 | Biome & Resource Types | Pre-flight | 1.2.2 |
-| 1.3.1 | Voronoi Generation | Pre-flight | 1.2.1 |
-| 1.3.2 | Lloyd Relaxation | Pre-flight | 1.3.1 |
-| 1.3.3 | Elevation Assignment | Pre-flight | 1.3.2 |
-| 1.3.4 | Tectonic Simulation | Pre-flight | 1.3.3 |
-| 1.3.5 | Erosion Simulation | Pre-flight | 1.3.4 |
-| 1.4.1 | Ocean Detection | Pre-flight | 1.3.3 |
-| 1.4.2 | River Generation | Pre-flight | 1.4.1 |
-| 1.4.3 | Drainage Basins | Pre-flight | 1.4.2 |
-| 1.5.1 | Climate Zones | Pre-flight | 1.3.3, 1.4.1 |
-| 1.5.2 | Biome Assignment | Pre-flight | 1.5.1 |
-| 1.6.1 | Resource Definitions | Pre-flight | 1.2.3, 1.5.2 |
-| 1.6.2 | Resource Spawning | Pre-flight | 1.6.1 |
-| 1.6.3 | Natural Wonders | Pre-flight | 1.6.2 |
-| 1.7.1 | Phase 1 Integration | Pre-flight | All 1.x |
+| 1.1.1 | Initialize Rust Project | **Complete** | - |
+| 1.1.2 | Configuration System | **Complete** | 1.1.1 |
+| 1.1.3 | Storage Directory | **Complete** | 1.1.1 |
+| 1.2.1 | Polygon & Mesh Types | **Complete** (issues) | 1.1.1 |
+| 1.2.2 | Planet & Geography Types | **Complete** | 1.2.1 |
+| 1.2.3 | Biome & Resource Types | **Complete** | 1.2.2 |
+| 1.3.1 | Voronoi Generation | **In Progress** | 1.2.1 |
+| 1.3.2 | Lloyd Relaxation | Blocked | 1.3.1 |
+| 1.3.3 | Elevation Assignment | Blocked | 1.3.2 |
+| 1.3.4 | Tectonic Simulation | Blocked | 1.3.3 |
+| 1.3.5 | Erosion Simulation | Blocked | 1.3.4 |
+| 1.4.1 | Ocean Detection | Blocked | 1.3.3 |
+| 1.4.2 | River Generation | Blocked | 1.4.1 |
+| 1.4.3 | Drainage Basins | Blocked | 1.4.2 |
+| 1.5.1 | Climate Zones | Blocked | 1.3.3, 1.4.1 |
+| 1.5.2 | Biome Assignment | Blocked | 1.5.1 |
+| 1.6.1 | Resource Definitions | Blocked | 1.2.3, 1.5.2 |
+| 1.6.2 | Resource Spawning | Blocked | 1.6.1 |
+| 1.6.3 | Natural Wonders | Blocked | 1.6.2 |
+| 1.7.1 | Phase 1 Integration | **In Progress** | All 1.x |
 | 2.1.1 | Species Template Format | Pre-flight | 1.2.3 |
 | ... | ... | ... | ... |
 

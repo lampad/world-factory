@@ -302,7 +302,7 @@ impl Planet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::super::entities::PolygonMesh;
+    use crate::world::entities::PolygonMesh;
 
     #[test]
     fn test_planet_temperature() {
@@ -322,10 +322,11 @@ mod tests {
 
     #[test]
     fn test_geography_land_coverage() {
+        use crate::world::entities::Polygon;
         let mut mesh = PolygonMesh::new(4, 4);
         // Add some dummy polygons
         for i in 0..16 {
-            mesh.add_polygon(super::super::entities::Polygon::new(
+            mesh.add_polygon(Polygon::new(
                 i,
                 vec![Point2D::new(0.0, 0.0)],
             ));

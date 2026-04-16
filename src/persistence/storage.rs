@@ -2,15 +2,16 @@
 //!
 //! Saves and loads worlds as tarball archives (.wfw files).
 
-use crate::World;
+use crate::world::World;
 use crate::config::WorldConfig;
+use chrono::Utc;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use std::fs::{self, File};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufReader, BufWriter, Cursor, Read, Write};
 use std::path::{Path, PathBuf};
-use tar::{Archive, Builder};
+use tar::{Archive, Builder, Header};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -93,7 +94,11 @@ impl Storage {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
         // Add world.json
-        tar.append_path_with_name(world_json.as_bytes(), "world.json")
+        let mut header = Header::new_gnu();
+        header.set_path("world.json").map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        header.set_size(world_json.len() as u64);
+        header.set_cksum();
+        tar.append_data(&mut header, "world.json", Cursor::new(world_json.as_bytes()))
             .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
 
         // Finish
@@ -313,7 +318,7 @@ mod tests {
         // Create a minimal world
         let mesh = crate::world::entities::PolygonMesh::new(4, 4);
         let geo = crate::world::entities::Geography::new(mesh);
-        let planet = crate::world::Planet::new("Test".to_string(), geo);
+        let planet = crate::world::entities::Planet::new("Test".to_string(), geo);
         let config = WorldConfig::default();
         let world = World::new("My World".to_string(), config, planet, 12345);
 
@@ -336,7 +341,7 @@ mod tests {
         // Create and save a world
         let mesh = crate::world::entities::PolygonMesh::new(4, 4);
         let geo = crate::world::entities::Geography::new(mesh);
-        let planet = crate::world::Planet::new("Test".to_string(), geo);
+        let planet = crate::world::entities::Planet::new("Test".to_string(), geo);
         let config = WorldConfig::default();
         let world = World::new("World 1".to_string(), config, planet, 111);
 
@@ -354,7 +359,7 @@ mod tests {
 
         let mesh = crate::world::entities::PolygonMesh::new(4, 4);
         let geo = crate::world::entities::Geography::new(mesh);
-        let planet = crate::world::Planet::new("Test".to_string(), geo);
+        let planet = crate::world::entities::Planet::new("Test".to_string(), geo);
         let config = WorldConfig::default();
         let world = World::new("To Delete".to_string(), config, planet, 999);
 

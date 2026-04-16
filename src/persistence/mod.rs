@@ -4,7 +4,7 @@
 
 pub mod storage;
 
-pub use storage::{Storage, StorageError};
+pub use storage::{Storage, StorageError, WorldMetadata};
 
 /// Re-export World type for convenience
-pub use crate::World;
+pub use crate::world::World;
