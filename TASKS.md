@@ -1,5 +1,18 @@
 # World Factory - Task Breakdown
 
+> **Current Status (main branch - April 2026)**
+> - **Build:** Compiles successfully
+> - **Tests:** 31/33 passing (2 Voronoi-related failures)
+> - **Note:** See `phase-1` branch for latest fixes and documentation updates
+>
+> **Known Issues:**
+> 1. **Voronoi algorithm** - `compute_voronoi_cell_edges()` produces degenerate polygons (<3 vertices)
+> 2. **World generation not wired** - API handlers create empty mesh (handlers.rs:54-61)
+>
+> **For latest status and fixes, see `phase-1` branch.**
+
+---
+
 This document breaks down the implementation into digestible tasks for agent-based collaboration. Each task should be completable by a single agent in 1-3 days of work.
 
 ---
