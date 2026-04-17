@@ -4,5 +4,7 @@
 
 pub mod world_config;
 
-pub use world_config::{WorldConfig, DimensionConfig, TimeConfig, GeographyConfig,
-                       ClimateConfig, ResourceConfig, SpeciesConfig};
+pub use world_config::{
+    ClimateConfig, DimensionConfig, GeographyConfig, ResourceConfig, ResourceRichness,
+    SpeciesConfig, TimeConfig, WorldConfig,
+};

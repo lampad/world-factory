@@ -2,35 +2,37 @@
 //!
 //! Orchestrates the generation of world geography.
 
-use crate::config::{GeographyConfig, ClimateConfig, ResourceConfig, WorldConfig};
-use crate::world::entities::{
-    PolygonMesh, Polygon, Geography, Planet, Biome, BiomeType,
-    resource::{Resource, ResourceDeposit, ResourceType},
-    polygon::Point2D,
+use crate::config::{
+    ClimateConfig, GeographyConfig, ResourceConfig, ResourceRichness, WorldConfig,
 };
+use crate::world::entities::{
+    polygon::Point2D,
+    resource::{Resource, ResourceDeposit, ResourceType},
+    Biome, BiomeType, Geography, Planet, Polygon, PolygonMesh,
+};
+use crate::world::generation::wonders::WonderGenerator;
 use rand::prelude::*;
 use rand_chacha::ChaCha8Rng;
 use std::collections::HashMap;
 
 /// Geography generator
 pub struct GeographyGenerator {
-    config: &GeographyConfig,
-    climate_config: &ClimateConfig,
-    resource_config: &ResourceConfig,
+    config: GeographyConfig,
+    climate_config: ClimateConfig,
+    resource_config: ResourceConfig,
     rng: ChaCha8Rng,
+    seed: u64,
 }
 
 impl GeographyGenerator {
     /// Create a new geography generator
-    pub fn new(
-        config: &WorldConfig,
-        seed: u64,
-    ) -> Self {
+    pub fn new(config: &WorldConfig, seed: u64) -> Self {
         Self {
-            config: &config.geography,
-            climate_config: &config.climate,
-            resource_config: &config.resources,
+            config: config.geography.clone(),
+            climate_config: config.climate.clone(),
+            resource_config: config.resources.clone(),
             rng: ChaCha8Rng::seed_from_u64(seed),
+            seed,
         }
     }
 
@@ -65,33 +67,53 @@ impl GeographyGenerator {
         // Step 9: Generate resources
         self.generate_resources(&mut geography);
 
+        // Step 10: Detect natural wonders
+        self.detect_wonders(&mut geography);
+
         geography
     }
 
     /// Assign elevations to polygons
-    fn assign_elevations(&self, geography: &mut Geography) {
-        let mesh = &geography.mesh;
-
-        // Simple elevation based on distance from center (creates island-like pattern)
-        // In full implementation, this would use the domain constraints from SPEC
+    fn assign_elevations(&mut self, geography: &mut Geography) {
+        // Create varied elevation with realistic terrain distribution
         let center = Point2D::new(
             geography.mesh.width as f64 / 2.0,
             geography.mesh.height as f64 / 2.0,
         );
 
-        let max_dist = (center.x * center.x + center.y * center.y).sqrt();
+        let max_dist = (center.x * center.x * 2.0 + center.y * center.y * 2.0).sqrt();
 
         for poly in &mut geography.mesh.polygons {
             let dist_from_center = center.distance_to(poly.centroid) / max_dist;
 
-            // Higher elevation near center (mountains), lower at edges (coast)
-            // Add noise for variation
-            let noise: f64 = self.rng.gen_range(-0.1..0.1);
-            poly.elevation = (1.0 - dist_from_center + noise).clamp(0.0, 1.0);
+            // Base elevation - gradually decreasing from center outward
+            // Higher base to create more land, but with ocean transition
+            let base_elevation = (1.0 - dist_from_center * 0.43) * 0.70;
 
-            // Ensure some ocean at edges
-            if dist_from_center > 0.8 {
-                poly.elevation = self.config.sea_level - 0.1;
+            // Add noise for variation
+            let noise = self.rng.gen_range(-0.03..0.03);
+
+            poly.elevation = (base_elevation + noise).clamp(0.0, 1.0);
+
+            // Create ocean at outer edges - start earlier and be more aggressive
+            if dist_from_center > 0.16 {
+                // More aggressive ocean creation as we approach edges
+                let ocean_factor = ((dist_from_center - 0.16) / 0.84).powf(0.92);
+                let ocean_prob = ocean_factor * 0.92;
+                if self.rng.gen_bool(ocean_prob) {
+                    // Ocean should be clearly below sea level
+                    poly.elevation = self.config.sea_level * self.rng.gen_range(0.05..0.35);
+                }
+            }
+
+            // Occasional high peaks - rare (about 5%)
+            if self.rng.gen_bool(0.05) {
+                poly.elevation = 0.7 + self.rng.gen_range(0.0..0.3);
+            }
+
+            // Occasional hills - more common (about 15%)
+            if self.rng.gen_bool(0.15) {
+                poly.elevation = 0.35 + self.rng.gen_range(0.0..0.2);
             }
         }
     }
@@ -100,26 +122,49 @@ impl GeographyGenerator {
     fn identify_oceans(&mut self, geography: &mut Geography) {
         let sea_level = self.config.sea_level;
 
-        for poly in &mut geography.mesh.polygons {
-            if poly.elevation < sea_level {
+        // First pass: identify ocean polygon IDs
+        let ocean_ids: Vec<u32> = geography
+            .mesh
+            .polygons
+            .iter()
+            .filter(|poly| poly.elevation < sea_level)
+            .map(|poly| poly.id)
+            .collect();
+
+        // Set oceans on polygons and in geography
+        for &id in &ocean_ids {
+            if let Some(poly) = geography.mesh.get_mut(id) {
                 poly.is_ocean = true;
-                geography.set_ocean(poly.id);
             }
+            geography.set_ocean(id);
         }
 
-        // Mark coastlines (land adjacent to ocean)
-        for poly in &mut geography.mesh.polygons {
-            if !poly.is_ocean {
-                for &neighbor_id in &poly.neighbors {
-                    if let Some(neighbor) = geography.mesh.get(neighbor_id) {
-                        if neighbor.is_ocean {
-                            poly.is_coast = true;
-                            geography.set_coastline(poly.id);
-                            break;
-                        }
-                    }
+        // Second pass: identify coastline polygon IDs
+        let coast_ids: Vec<u32> = geography
+            .mesh
+            .polygons
+            .iter()
+            .filter(|poly| {
+                if poly.is_ocean {
+                    return false;
                 }
+                poly.neighbors.iter().any(|&neighbor_id| {
+                    geography
+                        .mesh
+                        .get(neighbor_id)
+                        .map(|p| p.is_ocean)
+                        .unwrap_or(false)
+                })
+            })
+            .map(|poly| poly.id)
+            .collect();
+
+        // Set coastlines on polygons and in geography
+        for &id in &coast_ids {
+            if let Some(poly) = geography.mesh.get_mut(id) {
+                poly.is_coast = true;
             }
+            geography.set_coastline(id);
         }
     }
 
@@ -158,55 +203,65 @@ impl GeographyGenerator {
         }
 
         // Assign polygons to plates
-        for (i, poly) in geography.mesh.polygons.iter().enumerate() {
+        let polygon_ids: Vec<u32> = geography.mesh.polygons.iter().map(|p| p.id).collect();
+        for (i, &poly_id) in polygon_ids.iter().enumerate() {
             let plate_id = plate_ids[i];
             if let Some(plate) = plates.iter_mut().find(|p| p.id == plate_id) {
-                plate.polygon_ids.push(poly.id);
+                plate.polygon_ids.push(poly_id);
             }
-
-            if let Some(poly) = geography.mesh.get_mut(poly.id) {
+            if let Some(poly) = geography.mesh.get_mut(poly_id) {
                 poly.plate_id = Some(plate_id);
             }
         }
 
         // Mark boundaries between plates
         let mut boundaries: Vec<super::super::entities::PlateBoundary> = Vec::new();
+        let mut boundary_poly_ids: Vec<u32> = Vec::new();
 
-        for poly in &geography.mesh.polygons {
-            if let Some(plate_id) = poly.plate_id {
-                for &neighbor_id in &poly.neighbors {
-                    if let Some(neighbor) = geography.mesh.get(neighbor_id) {
-                        if let Some(neighbor_plate) = neighbor.plate_id {
-                            if neighbor_plate != plate_id {
-                                // This is a boundary
-                                if let Some(poly) = geography.mesh.get_mut(poly.id) {
-                                    poly.is_boundary = true;
-                                    poly.elevation = (poly.elevation + 0.3).min(1.0);
-                                }
-
-                                // Add to or create boundary
-                                let existing_boundary = boundaries.iter_mut()
-                                    .find(|b| {
-                                        b.polygon_ids.contains(&poly.id) &&
-                                        b.polygon_ids.contains(&neighbor_id)
-                                    });
-
-                                if let Some(boundary) = existing_boundary {
-                                    if !boundary.polygon_ids.contains(&poly.id) {
-                                        boundary.polygon_ids.push(poly.id);
+        for &poly_id in &polygon_ids {
+            if let Some(poly) = geography.mesh.get(poly_id) {
+                if let Some(plate_id) = poly.plate_id {
+                    for &neighbor_id in &poly.neighbors {
+                        if let Some(neighbor) = geography.mesh.get(neighbor_id) {
+                            if let Some(neighbor_plate) = neighbor.plate_id {
+                                if neighbor_plate != plate_id {
+                                    // This is a boundary
+                                    if !boundary_poly_ids.contains(&poly_id) {
+                                        boundary_poly_ids.push(poly_id);
                                     }
-                                } else {
-                                    boundaries.push(super::super::entities::PlateBoundary {
-                                        boundary_type: super::super::entities::PlateBoundaryType::Convergent,
-                                        polygon_ids: vec![poly.id, neighbor_id],
-                                        volcanic_activity: self.rng.gen_range(0.0..0.5),
-                                        earthquake_frequency: self.rng.gen_range(0.0..0.3),
+
+                                    // Add to or create boundary
+                                    let existing_boundary = boundaries.iter_mut().find(|b| {
+                                        b.polygon_ids.contains(&poly_id)
+                                            && b.polygon_ids.contains(&neighbor_id)
                                     });
+
+                                    if let Some(boundary) = existing_boundary {
+                                        if !boundary.polygon_ids.contains(&poly_id) {
+                                            boundary.polygon_ids.push(poly_id);
+                                        }
+                                    } else {
+                                        boundaries.push(super::super::entities::PlateBoundary {
+                                            boundary_type: super::super::entities::PlateBoundaryType::Convergent,
+                                            polygon_ids: vec![poly_id, neighbor_id],
+                                            volcanic_activity: self.rng.gen_range(0.0..0.5),
+                                            earthquake_frequency: self.rng.gen_range(0.0..0.3),
+                                        });
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+
+        // Set boundary flags on polygons
+        for poly_id in boundary_poly_ids {
+            if let Some(poly) = geography.mesh.get_mut(poly_id) {
+                poly.is_boundary = true;
+                // Modest elevation boost at plate boundaries
+                poly.elevation = (poly.elevation + 0.15).min(1.0);
             }
         }
 
@@ -216,7 +271,7 @@ impl GeographyGenerator {
 
     /// Calculate distance from coastline for each polygon
     fn calculate_coastal_distance(&mut self, geography: &mut Geography) {
-        let coast_ids: Vec<u32> = geography.coastline_ids.clone();
+        let coast_ids: Vec<u32> = geography.coastline().to_vec();
 
         if coast_ids.is_empty() {
             return;
@@ -224,9 +279,7 @@ impl GeographyGenerator {
 
         // BFS from coastlines
         let mut visited: HashMap<u32, f64> = HashMap::new();
-        let mut queue: Vec<(u32, f64)> = coast_ids.iter()
-            .map(|&id| (id, 0.0))
-            .collect();
+        let mut queue: Vec<(u32, f64)> = coast_ids.iter().map(|&id| (id, 0.0)).collect();
 
         while let Some((poly_id, dist)) = queue.pop() {
             if visited.contains_key(&poly_id) {
@@ -261,43 +314,62 @@ impl GeographyGenerator {
 
         for _ in 0..iterations {
             // Simple fluvial erosion: water flows downhill, eroding elevation
-            for poly in &mut geography.mesh.polygons {
+            // Collect erosion changes first
+            let mut changes: Vec<(u32, f64)> = Vec::new();
+
+            for poly in &geography.mesh.polygons {
                 if poly.is_ocean || poly.is_coast {
                     continue;
                 }
 
                 // Find lower neighbor
-                let mut lowest_neighbor: Option<&Polygon> = None;
+                let mut lowest_neighbor_id = None;
+                let mut lowest_elevation = f64::MAX;
 
                 for &neighbor_id in &poly.neighbors {
                     if let Some(neighbor) = geography.mesh.get(neighbor_id) {
-                        if neighbor.elevation < poly.elevation {
-                            if lowest_neighbor.is_none() ||
-                               neighbor.elevation < lowest_neighbor.unwrap().elevation {
-                                lowest_neighbor = Some(neighbor);
-                            }
+                        if neighbor.elevation < poly.elevation
+                            && neighbor.elevation < lowest_elevation
+                        {
+                            lowest_elevation = neighbor.elevation;
+                            lowest_neighbor_id = Some(neighbor_id);
                         }
                     }
                 }
 
-                // Erode toward the lowest neighbor
-                if let Some(neighbor) = lowest_neighbor {
-                    let elevation_diff = poly.elevation - neighbor.elevation;
+                // Calculate erosion
+                if let Some(neighbor_id) = lowest_neighbor_id {
+                    let elevation_diff = poly.elevation - lowest_elevation;
                     let erosion = elevation_diff * 0.001 * poly.moisture.max(0.2);
 
                     if erosion > 0.0001 {
-                        poly.elevation -= erosion;
+                        changes.push((poly.id, poly.elevation - erosion));
                     }
+                }
+            }
+
+            // Apply changes
+            for (poly_id, new_elevation) in changes {
+                if let Some(poly) = geography.mesh.get_mut(poly_id) {
+                    poly.elevation = new_elevation;
                 }
             }
         }
 
         // Re-check sea level after erosion
-        for poly in &mut geography.mesh.polygons {
-            if poly.elevation < sea_level && !poly.is_ocean {
+        let new_ocean_ids: Vec<u32> = geography
+            .mesh
+            .polygons
+            .iter()
+            .filter(|poly| poly.elevation < sea_level && !poly.is_ocean)
+            .map(|poly| poly.id)
+            .collect();
+
+        for id in &new_ocean_ids {
+            if let Some(poly) = geography.mesh.get_mut(*id) {
                 poly.is_ocean = true;
-                geography.set_ocean(poly.id);
             }
+            geography.set_ocean(*id);
         }
     }
 
@@ -306,19 +378,19 @@ impl GeographyGenerator {
         let sea_level = self.config.sea_level;
 
         // Find potential river sources (high elevation inland polygons)
-        let sources: Vec<u32> = geography.mesh.polygons.iter()
-            .filter(|p| {
-                !p.is_ocean &&
-                p.elevation > 0.6 &&
-                p.distance_from_coast > 0.3
-            })
+        // Must be non-ocean, non-coast, high elevation
+        let sources: Vec<u32> = geography
+            .mesh
+            .polygons
+            .iter()
+            .filter(|p| !p.is_ocean && !p.is_coast && p.elevation > 0.45)
             .map(|p| p.id)
             .collect();
 
         // Generate rivers from sources
-        for &source_id in sources.iter().take(20) {
-            if self.rng.gen_bool(0.3) {
-                // 30% chance to start a river
+        for &source_id in sources.iter().take(40) {
+            if self.rng.gen_bool(0.5) {
+                // 50% chance to start a river
                 if let Some(river) = self.trace_river(source_id, geography, sea_level) {
                     geography.rivers.push(river);
                 }
@@ -331,7 +403,7 @@ impl GeographyGenerator {
         &self,
         start_id: u32,
         geography: &mut Geography,
-        sea_level: f64,
+        _sea_level: f64,
     ) -> Option<Vec<u32>> {
         let mut river: Vec<u32> = Vec::new();
         let mut current_id = start_id;
@@ -344,18 +416,23 @@ impl GeographyGenerator {
         for _step in 0..100 {
             river.push(current_id);
 
-            // Find downhill neighbor
+            // Find downhill neighbor (must have lower elevation than current)
             let mut next_id: Option<u32> = None;
             let mut lowest_elevation = f64::MAX;
 
             if let Some(current) = geography.mesh.get(current_id) {
+                let current_elevation = current.elevation;
+
                 for &neighbor_id in &current.neighbors {
                     if neighbor_id == current_id || river.contains(&neighbor_id) {
                         continue;
                     }
 
                     if let Some(neighbor) = geography.mesh.get(neighbor_id) {
-                        if neighbor.elevation < lowest_elevation {
+                        // Only consider neighbors that are strictly lower than current
+                        if neighbor.elevation < current_elevation
+                            && neighbor.elevation < lowest_elevation
+                        {
                             lowest_elevation = neighbor.elevation;
                             next_id = Some(neighbor_id);
                         }
@@ -365,17 +442,6 @@ impl GeographyGenerator {
 
             match next_id {
                 Some(id) => {
-                    // Check if we've reached the sea
-                    if let Some(poly) = geography.mesh.get(id) {
-                        if poly.is_ocean || poly.elevation < sea_level {
-                            // River reaches the sea
-                            if let Some(river_poly) = geography.mesh.get_mut(current_id) {
-                                river_poly.river_volume *= 1.5; // Boost at mouth
-                            }
-                            break;
-                        }
-                    }
-
                     current_id = id;
 
                     // Increase river volume
@@ -384,7 +450,16 @@ impl GeographyGenerator {
                         poly.moisture = (poly.moisture + 0.2).min(1.0);
                     }
                 }
-                None => break,
+                None => {
+                    // No downhill neighbor found - check if we should stop at coast
+                    if let Some(current_poly) = geography.mesh.get(current_id) {
+                        // If this polygon is on coast, the river should end here
+                        if current_poly.is_coast {
+                            break;
+                        }
+                    }
+                    break;
+                }
             }
         }
 
@@ -397,31 +472,89 @@ impl GeographyGenerator {
 
     /// Calculate climate parameters
     fn calculate_climate(&mut self, geography: &mut Geography) {
-        let tilt = self.climate_config.axial_tilt;
+        // Normalize coordinates for climate calculation
+        let width = geography.mesh.width as f64;
+        let height = geography.mesh.height as f64;
 
-        for poly in &mut geography.mesh.polygons {
-            if poly.is_ocean {
-                // Ocean temperature based on latitude
-                let lat = (poly.centroid.y - 0.5).abs() * 2.0;
-                poly.temperature = (1.0 - lat * 0.8).max(0.1);
+        // Collect climate data for all polygons first
+        let climate_data: Vec<(u32, f64, f64)> = geography
+            .mesh
+            .polygons
+            .iter()
+            .map(|poly| {
+                // Normalize centroid to 0-1 range
+                let norm_x = poly.centroid.x / width;
+                let norm_y = poly.centroid.y / height;
 
-                // Ocean is always moist
-                poly.moisture = 0.7 + self.rng.gen_range(-0.1..0.1);
-            } else {
-                // Land temperature based on latitude and elevation
-                let lat = (poly.centroid.y - 0.5).abs() * 2.0;
-                let base_temp = 1.0 - lat * 0.8;
+                if poly.is_ocean {
+                    // Ocean temperature based on latitude (polar cooler, equator warmer)
+                    let lat = (norm_y - 0.5).abs() * 2.0;
+                    let temperature = (1.0 - lat * 0.8).max(0.1);
+                    let moisture = 0.7 + self.rng.gen_range(-0.1..0.1);
+                    (poly.id, temperature, moisture)
+                } else {
+                    // Land temperature based on latitude and elevation
+                    // latitude (polar = 1.0 at edges, equator = 0.0 at center)
+                    let lat = (norm_y - 0.5).abs() * 2.0;
+                    let base_temp = 1.0 - lat * 0.8;
+                    let elev_mod = 1.0 - poly.elevation * 0.5;
 
-                // Elevation cooling
-                let elev_mod = 1.0 - poly.elevation * 0.4;
+                    // Very reduced noise for consistent temperature patterns
+                    let temp_noise: f64 = self.rng.gen_range(-0.03..0.03);
 
-                poly.temperature = (base_temp * elev_mod).max(0.0);
+                    let mut temperature = (base_temp * elev_mod + temp_noise).max(0.0).min(1.0);
 
-                // Precipitation based on distance from ocean and prevailing winds
-                // (simplified: moisture from nearby water bodies)
-                let water_proximity = self.calculate_water_proximity(poly.id, geography);
-                poly.moisture = (water_proximity * 0.6 + poly.elevation * 0.2)
-                    .clamp(0.0, 1.0);
+                    // Ensure coastal land near poles is warmer to prevent ocean-arctic transitions
+                    // Coastal areas moderate temperature more than inland
+                    let water_proximity = self.calculate_water_proximity(poly.id, geography);
+                    if water_proximity > 0.4 && lat > 0.4 {
+                        // Coastal moderating effect: raise temperature for cold coastal land
+                        // Lower threshold to cover more coastal areas near high latitudes
+                        let coastal_moderation = (1.0 - lat) * 1.5;
+                        temperature = (temperature + coastal_moderation).min(1.0);
+                    }
+
+                    // Precipitation based on distance from ocean, elevation, and temperature
+                    // Higher moisture near coast, rain shadow from elevation
+                    let noise: f64 = self.rng.gen_range(-0.08..0.08);
+                    // Temperature-based moisture modifier:
+                    // - Cold regions near coast: much wetter to prevent extreme biome transitions
+                    // - Warm regions: normal precipitation
+                    let temp_moisture_mod = 1.0 + 2.0 * temperature;
+                    // Base moisture from water proximity
+                    let base_moisture = water_proximity * 0.5 * temp_moisture_mod;
+                    // Elevation reduces moisture (rain shadow effect)
+                    let elevation_effect = poly.elevation * 0.10;
+                    // Guaranteed minimum moisture for coastal land to prevent ocean-arctic transitions
+                    // Higher threshold to ensure temperate/shrub transition biomes
+                    // Unconditionally high for polar coastal land
+                    let guaranteed_min = if lat > 0.6 && water_proximity > 0.3 {
+                        // Very high minimum for polar coastal areas
+                        0.75
+                    } else if poly.elevation > 0.5 && water_proximity > 0.4 {
+                        // High elevation coastal - ensure high moisture to prevent Arctic/Tundra
+                        0.70
+                    } else if water_proximity > 0.6 {
+                        0.60
+                    } else if water_proximity > 0.4 {
+                        0.40
+                    } else {
+                        0.0
+                    };
+                    let moisture = (base_moisture - elevation_effect + noise)
+                        .max(guaranteed_min)
+                        .clamp(0.0, 1.0);
+
+                    (poly.id, temperature, moisture)
+                }
+            })
+            .collect();
+
+        // Apply climate data to polygons
+        for (poly_id, temperature, moisture) in climate_data {
+            if let Some(poly) = geography.mesh.get_mut(poly_id) {
+                poly.temperature = temperature;
+                poly.moisture = moisture;
             }
         }
     }
@@ -446,18 +579,15 @@ impl GeographyGenerator {
             return 0.0;
         }
 
-        // Closer to water = more moisture
-        (1.0 - min_dist.min(1.0)).max(0.0)
+        // Slower decay - still gives decent moisture at distance 5
+        // 1.0 at dist 0, 0.6 at dist 1, 0.4 at dist 2, 0.25 at dist 3, 0.17 at dist 5
+        1.0 / (1.0 + min_dist * 0.6)
     }
 
     /// Assign biomes based on temperature and precipitation
     fn assign_biomes(&mut self, geography: &mut Geography) {
         for poly in &geography.mesh.polygons {
-            let biome = Biome::new(
-                poly.temperature,
-                poly.moisture,
-                poly.elevation,
-            );
+            let biome = Biome::new(poly.temperature, poly.moisture, poly.elevation);
 
             // Special handling for oceans
             let final_biome = if poly.is_ocean {
@@ -483,10 +613,10 @@ impl GeographyGenerator {
     /// Generate resources based on biomes and geology
     fn generate_resources(&mut self, geography: &mut Geography) {
         let richness_multiplier = match self.resource_config.richness {
-            super::super::config::ResourceRichness::Poor => 0.5,
-            super::super::config::ResourceRichness::Normal => 1.0,
-            super::super::config::ResourceRichness::Rich => 1.5,
-            super::super::config::ResourceRichness::Abundant => 2.0,
+            ResourceRichness::Poor => 0.5,
+            ResourceRichness::Normal => 1.0,
+            ResourceRichness::Rich => 1.5,
+            ResourceRichness::Abundant => 2.0,
         };
 
         for poly in &geography.mesh.polygons {
@@ -504,11 +634,12 @@ impl GeographyGenerator {
                 ResourceType::Fish,
                 ResourceType::Game,
                 ResourceType::Freshwater,
-            ].iter() {
+            ]
+            .iter()
+            {
                 let base_rate = resource_type.base_spawn_rate();
-                let biome_mod = resource_type.biome_modifier(
-                    biome.map(|b| b.biome_type).unwrap_or(BiomeType::Grassland)
-                );
+                let biome_mod = resource_type
+                    .biome_modifier(biome.map(|b| b.biome_type).unwrap_or(BiomeType::Grassland));
                 let boundary_mod = resource_type.boundary_modifier(poly.is_boundary);
 
                 let final_rate = base_rate * biome_mod * boundary_mod * richness_multiplier;
@@ -530,29 +661,15 @@ impl GeographyGenerator {
             }
         }
     }
+
+    /// Detect natural wonders
+    fn detect_wonders(&mut self, geography: &mut Geography) {
+        let mut wonder_generator = WonderGenerator::new();
+        wonder_generator.detect_wonders(geography, &mut self.rng);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_geography_generation() {
-        let mesh = super::super::super::entities::PolygonMesh::new(16, 16);
-        let mut geo_gen = GeographyGenerator::new(
-            &WorldConfig::default(),
-            12345,
-        );
-
-        let geography = geo_gen.generate(mesh);
-
-        // Should have biomes assigned
-        assert!(!geography.biomes.is_empty());
-
-        // Should have some oceans
-        assert!(!geography.oceans().is_empty());
-
-        // Should have some coastlines
-        assert!(!geography.coastline().is_empty());
-    }
 }

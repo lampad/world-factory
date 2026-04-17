@@ -2,15 +2,16 @@
 //!
 //! Saves and loads worlds as tarball archives (.wfw files).
 
-use crate::World;
 use crate::config::WorldConfig;
+use crate::world::World;
+use chrono::Utc;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use std::fs::{self, File};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufReader, BufWriter, Cursor, Read, Write};
 use std::path::{Path, PathBuf};
-use tar::{Archive, Builder};
+use tar::{Archive, Builder, Header};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -93,7 +94,13 @@ impl Storage {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
         // Add world.json
-        tar.append_path_with_name(world_json.as_bytes(), "world.json")
+        let mut header = Header::new_gnu();
+        header
+            .set_path("world.json")
+            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
+        header.set_size(world_json.len() as u64);
+        header.set_cksum();
+        tar.append(&header, Cursor::new(world_json.as_bytes()))
             .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
 
         // Finish
@@ -117,32 +124,32 @@ impl Storage {
 
     /// Load a world from a file
     pub fn load_from_file(path: &Path) -> Result<World, StorageError> {
-        let file = File::open(path)
-            .map_err(|e| StorageError::Io(e))?;
+        let file = File::open(path).map_err(|e| StorageError::Io(e))?;
         let reader = BufReader::new(file);
         let decoder = GzDecoder::new(reader);
         let mut archive = Archive::new(decoder);
 
         // Find and read world.json
         for entry in archive.entries()? {
-            let mut entry = entry
-                .map_err(|e| StorageError::Io(e))?;
-            let entry_path = entry.path()
-                .map_err(|e| StorageError::Io(e))?;
+            let mut entry = entry.map_err(|e| StorageError::Io(e))?;
+            let entry_path = entry.path().map_err(|e| StorageError::Io(e))?;
 
             if entry_path.to_str() == Some("world.json") {
                 let mut json = String::new();
-                entry.read_to_string(&mut json)
+                entry
+                    .read_to_string(&mut json)
                     .map_err(|e| StorageError::Io(e))?;
 
-                let world: World = serde_json::from_str(&json)
-                    .map_err(|e| StorageError::Parse(e))?;
+                let world: World =
+                    serde_json::from_str(&json).map_err(|e| StorageError::Parse(e))?;
 
                 return Ok(world);
             }
         }
 
-        Err(StorageError::InvalidFormat("world.json not found".to_string()))
+        Err(StorageError::InvalidFormat(
+            "world.json not found".to_string(),
+        ))
     }
 
     /// Load just the metadata without loading full world
@@ -158,21 +165,19 @@ impl Storage {
 
     /// Load metadata from file
     fn load_metadata_from_file(path: &Path) -> Result<WorldMetadata, StorageError> {
-        let file = File::open(path)
-            .map_err(|e| StorageError::Io(e))?;
+        let file = File::open(path).map_err(|e| StorageError::Io(e))?;
         let reader = BufReader::new(file);
         let decoder = GzDecoder::new(reader);
         let mut archive = Archive::new(decoder);
 
         for entry in archive.entries()? {
-            let mut entry = entry
-                .map_err(|e| StorageError::Io(e))?;
-            let entry_path = entry.path()
-                .map_err(|e| StorageError::Io(e))?;
+            let mut entry = entry.map_err(|e| StorageError::Io(e))?;
+            let entry_path = entry.path().map_err(|e| StorageError::Io(e))?;
 
             if entry_path.to_str() == Some("world.json") {
                 let mut json = String::new();
-                entry.read_to_string(&mut json)
+                entry
+                    .read_to_string(&mut json)
                     .map_err(|e| StorageError::Io(e))?;
 
                 // Parse just the metadata we need
@@ -186,8 +191,8 @@ impl Storage {
                     config: WorldConfig,
                 }
 
-                let meta: MetaOnly = serde_json::from_str(&json)
-                    .map_err(|e| StorageError::Parse(e))?;
+                let meta: MetaOnly =
+                    serde_json::from_str(&json).map_err(|e| StorageError::Parse(e))?;
 
                 return Ok(WorldMetadata {
                     id: meta.id,
@@ -200,7 +205,9 @@ impl Storage {
             }
         }
 
-        Err(StorageError::InvalidFormat("world.json not found".to_string()))
+        Err(StorageError::InvalidFormat(
+            "world.json not found".to_string(),
+        ))
     }
 
     /// Delete a world
@@ -211,8 +218,7 @@ impl Storage {
             return Err(StorageError::NotFound(id));
         }
 
-        fs::remove_file(&path)
-            .map_err(|e| StorageError::Io(e))?;
+        fs::remove_file(&path).map_err(|e| StorageError::Io(e))?;
 
         tracing::info!("Deleted world {} from {:?}", id, path);
         Ok(())
@@ -221,11 +227,9 @@ impl Storage {
     /// Export world to a specific path
     pub fn export_to(&self, id: Uuid, dest: &Path) -> Result<(), StorageError> {
         let world = self.load(id)?;
-        let json = serde_json::to_string_pretty(&world)
-            .map_err(|e| StorageError::Parse(e))?;
+        let json = serde_json::to_string_pretty(&world).map_err(|e| StorageError::Parse(e))?;
 
-        let mut file = File::create(dest)
-            .map_err(|e| StorageError::Io(e))?;
+        let mut file = File::create(dest).map_err(|e| StorageError::Io(e))?;
         file.write_all(json.as_bytes())
             .map_err(|e| StorageError::Io(e))?;
 
@@ -280,14 +284,20 @@ mod dirs {
     pub fn data_local_dir() -> Option<PathBuf> {
         #[cfg(target_os = "macos")]
         {
-            std::env::var("HOME").ok().map(|h| PathBuf::from(h).join("Library/Application Support"))
+            std::env::var("HOME")
+                .ok()
+                .map(|h| PathBuf::from(h).join("Library/Application Support"))
         }
         #[cfg(target_os = "linux")]
         {
             std::env::var("XDG_DATA_HOME")
                 .ok()
                 .map(PathBuf::from)
-                .or_else(|| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(".local/share")))
+                .or_else(|| {
+                    std::env::var("HOME")
+                        .ok()
+                        .map(|h| PathBuf::from(h).join(".local/share"))
+                })
         }
         #[cfg(target_os = "windows")]
         {

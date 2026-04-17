@@ -2,9 +2,9 @@
 //!
 //! Events that shape the world's history.
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
 
 /// A historical event
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -198,11 +198,7 @@ pub enum EffectType {
 
 impl HistoricalEvent {
     /// Create a new event
-    pub fn new(
-        event_type: EventType,
-        year: i32,
-        description: String,
-    ) -> Self {
+    pub fn new(event_type: EventType, year: i32, description: String) -> Self {
         Self {
             id: Uuid::new_v4(),
             event_type,
@@ -255,6 +251,9 @@ mod tests {
     #[test]
     fn test_event_probabilities() {
         // Common events should have higher probability
-        assert!(EventType::SettlementFounded.base_probability() > EventType::ArtifactActivated.base_probability());
+        assert!(
+            EventType::SettlementFounded.base_probability()
+                > EventType::ArtifactActivated.base_probability()
+        );
     }
 }

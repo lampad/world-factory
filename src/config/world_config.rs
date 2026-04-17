@@ -140,6 +140,10 @@ pub struct GeographyConfig {
     /// Number of tectonic plates to generate
     #[serde(default = "default_plate_count")]
     pub plate_count: u32,
+
+    /// Number of Lloyd relaxation iterations for Voronoi mesh
+    #[serde(default = "default_lloyd_relaxation_iterations")]
+    pub lloyd_relaxation_iterations: u32,
 }
 
 fn default_erosion_iterations() -> u32 {
@@ -158,6 +162,10 @@ fn default_plate_count() -> u32 {
     7
 }
 
+fn default_lloyd_relaxation_iterations() -> u32 {
+    2
+}
+
 impl Default for GeographyConfig {
     fn default() -> Self {
         Self {
@@ -165,6 +173,7 @@ impl Default for GeographyConfig {
             mountain_roughness: 0.5,
             sea_level: 0.3,
             plate_count: 7,
+            lloyd_relaxation_iterations: 2,
         }
     }
 }
@@ -342,11 +351,7 @@ impl SpeciesConfig {
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("Invalid dimension for '{field}': {value} (max {max})")]
-    InvalidDimension {
-        field: String,
-        value: u32,
-        max: u32,
-    },
+    InvalidDimension { field: String, value: u32, max: u32 },
 
     #[error("Value for '{field}' out of range: {value} (expected {min} - {max})")]
     OutOfRange {
@@ -357,10 +362,7 @@ pub enum ConfigError {
     },
 
     #[error("Invalid value for '{field}': {value}")]
-    InvalidValue {
-        field: String,
-        value: String,
-    },
+    InvalidValue { field: String, value: String },
 
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
@@ -409,13 +411,22 @@ mod tests {
 
     #[test]
     fn test_dimension_validation() {
-        let config = DimensionConfig { width: 65, height: 32 };
+        let config = DimensionConfig {
+            width: 65,
+            height: 32,
+        };
         assert!(config.validate().is_err());
 
-        let config = DimensionConfig { width: 0, height: 32 };
+        let config = DimensionConfig {
+            width: 0,
+            height: 32,
+        };
         assert!(config.validate().is_err());
 
-        let config = DimensionConfig { width: 64, height: 64 };
+        let config = DimensionConfig {
+            width: 64,
+            height: 64,
+        };
         assert!(config.validate().is_ok());
     }
 
@@ -426,6 +437,9 @@ name: "Test World"
 dimensions:
   width: 32
   height: 32
+time:
+  pre_history_years: 100
+  time_scale: "years"
 "#;
         let config = WorldConfig::from_str(yaml).unwrap();
         assert_eq!(config.name, "Test World");

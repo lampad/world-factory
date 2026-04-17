@@ -210,11 +210,8 @@ mod tests {
 
     #[test]
     fn test_figure_creation() {
-        let mut figure = HistoricalFigure::new(
-            "Genghis Khan".to_string(),
-            "human".to_string(),
-            1162,
-        );
+        let mut figure =
+            HistoricalFigure::new("Genghis Khan".to_string(), "human".to_string(), 1162);
         figure.add_title("Khan");
         figure.add_title("Great");
 
@@ -224,11 +221,7 @@ mod tests {
 
     #[test]
     fn test_impact_calculation() {
-        let mut figure = HistoricalFigure::new(
-            "Alexander".to_string(),
-            "human".to_string(),
-            -356,
-        );
+        let mut figure = HistoricalFigure::new("Alexander".to_string(), "human".to_string(), -356);
         figure.add_deed(DeedType::FoundedCity, "Alexandria".to_string(), -332);
         figure.add_deed(DeedType::WonBattle, "Battle of Gaugamela".to_string(), -331);
 
@@ -239,11 +232,7 @@ mod tests {
 
     #[test]
     fn test_is_alive() {
-        let figure = HistoricalFigure::new(
-            "Test".to_string(),
-            "human".to_string(),
-            100,
-        );
+        let figure = HistoricalFigure::new("Test".to_string(), "human".to_string(), 100);
 
         assert!(figure.is_alive_in(150));
         assert!(!figure.is_alive_in(50));

@@ -2,15 +2,15 @@
 //!
 //! REST API for world generation and management.
 
-pub mod routes;
 pub mod handlers;
 
 use axum::{
+    routing::{delete, get, post},
     Router,
-    routing::{get, post, delete},
 };
 use std::sync::Arc;
 use tokio::sync::RwLock;
+use tower_http::services::ServeDir;
 
 use crate::persistence::Storage;
 
@@ -32,6 +32,8 @@ impl AppState {
 
 /// Create the API router
 pub fn create_router(state: AppState) -> Router {
+    let web_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("web");
+
     Router::new()
         // World management
         .route("/api/worlds", post(handlers::create_world))
@@ -45,10 +47,36 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/worlds/:id/history", get(handlers::get_history))
         .route("/api/worlds/:id/history/events", get(handlers::get_events))
         .route("/api/worlds/:id/figures", get(handlers::get_figures))
+        .route(
+            "/api/worlds/:id/settlements",
+            get(handlers::get_settlements),
+        )
+        .route(
+            "/api/worlds/:id/settlements/map",
+            get(handlers::get_settlements_map),
+        )
+        .route(
+            "/api/worlds/:id/figures/:figure_id",
+            get(handlers::get_figure_detail),
+        )
+        .route(
+            "/api/worlds/:id/resources/summary",
+            get(handlers::get_resource_summary),
+        )
+        .route(
+            "/api/worlds/:id/disasters",
+            get(handlers::get_active_disasters),
+        )
+        .route("/api/worlds/:id/artifacts", get(handlers::get_artifacts))
         // Export
-        .route("/api/worlds/:id/export", get(handlers::export_world))
-        // Serve web UI
+        .route("/api/worlds/:id/export", get(handlers::export_world_wfw))
+        .route(
+            "/api/worlds/:id/export.json",
+            get(handlers::export_world_json),
+        )
+        // Serve web UI and static files
         .route("/", get(handlers::serve_index))
-        .route("/visual/:path", get(handlers::serve_visual))
+        .nest_service("/css", ServeDir::new(&web_dir.join("css")))
+        .nest_service("/js", ServeDir::new(&web_dir.join("js")))
         .with_state(state)
 }

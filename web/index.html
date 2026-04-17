@@ -4,532 +4,154 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>World Factory</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #1a1a2e;
-            color: #eee;
-            min-height: 100vh;
-        }
-        header {
-            background: #16213e;
-            padding: 1rem 2rem;
-            border-bottom: 1px solid #0f3460;
-        }
-        header h1 {
-            font-size: 1.5rem;
-            color: #e94560;
-        }
-        main {
-            padding: 2rem;
-        }
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-        .card {
-            background: #16213e;
-            border-radius: 8px;
-            padding: 1.5rem;
-            margin-bottom: 1.5rem;
-            border: 1px solid #0f3460;
-        }
-        .card h2 {
-            font-size: 1.2rem;
-            margin-bottom: 1rem;
-            color: #e94560;
-        }
-        .form-group {
-            margin-bottom: 1rem;
-        }
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            color: #aaa;
-        }
-        input, select {
-            width: 100%;
-            padding: 0.75rem;
-            border: 1px solid #0f3460;
-            border-radius: 4px;
-            background: #1a1a2e;
-            color: #eee;
-            font-size: 1rem;
-        }
-        input:focus, select:focus {
-            outline: none;
-            border-color: #e94560;
-        }
-        .btn {
-            background: #e94560;
-            color: white;
-            border: none;
-            padding: 0.75rem 1.5rem;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 1rem;
-            transition: background 0.2s;
-        }
-        .btn:hover {
-            background: #d63850;
-        }
-        .btn:disabled {
-            background: #555;
-            cursor: not-allowed;
-        }
-        .worlds-list {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 1rem;
-        }
-        .world-card {
-            background: #0f3460;
-            padding: 1rem;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        .world-card:hover {
-            background: #1a4a80;
-        }
-        .world-card h3 {
-            font-size: 1rem;
-            margin-bottom: 0.5rem;
-        }
-        .world-card p {
-            font-size: 0.85rem;
-            color: #aaa;
-        }
-        #map-container {
-            width: 100%;
-            height: 500px;
-            background: #0f3460;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-        #map-canvas {
-            width: 100%;
-            height: 100%;
-        }
-        .loading {
-            text-align: center;
-            padding: 2rem;
-            color: #aaa;
-        }
-        .error {
-            background: #4a1a1a;
-            border: 1px solid #e94560;
-            padding: 1rem;
-            border-radius: 4px;
-            margin-bottom: 1rem;
-        }
-        .tabs {
-            display: flex;
-            border-bottom: 1px solid #0f3460;
-            margin-bottom: 1rem;
-        }
-        .tab {
-            padding: 0.75rem 1.5rem;
-            cursor: pointer;
-            border-bottom: 2px solid transparent;
-            color: #aaa;
-        }
-        .tab.active {
-            color: #e94560;
-            border-bottom-color: #e94560;
-        }
-        .tab:hover {
-            color: #eee;
-        }
-        .tab-content {
-            display: none;
-        }
-        .tab-content.active {
-            display: block;
-        }
-        .info-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 1rem;
-        }
-        .info-item {
-            text-align: center;
-            padding: 1rem;
-            background: #0f3460;
-            border-radius: 4px;
-        }
-        .info-item .value {
-            font-size: 1.5rem;
-            font-weight: bold;
-            color: #e94560;
-        }
-        .info-item .label {
-            font-size: 0.85rem;
-            color: #aaa;
-        }
-        .event-list {
-            max-height: 400px;
-            overflow-y: auto;
-        }
-        .event-item {
-            padding: 0.75rem;
-            border-bottom: 1px solid #0f3460;
-        }
-        .event-item:last-child {
-            border-bottom: none;
-        }
-        .event-year {
-            color: #e94560;
-            font-weight: bold;
-        }
-    </style>
+    <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
     <header>
-        <h1>World Factory</h1>
+        <h1>🌍 World Factory</h1>
     </header>
 
     <main>
-        <div class="container">
-            <!-- World Creation -->
-            <div class="card" id="create-section">
-                <h2>Generate New World</h2>
-                <form id="create-form">
+        <!-- World Creation -->
+        <div class="card" id="create-section">
+            <h2>⚙️ Generate New World</h2>
+            <form id="create-form">
+                <div class="form-grid">
                     <div class="form-group">
                         <label for="world-name">World Name</label>
                         <input type="text" id="world-name" placeholder="My Fantasy World" required>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-                        <div class="form-group">
-                            <label for="world-width">Width</label>
-                            <input type="number" id="world-width" value="32" min="8" max="64">
-                        </div>
-                        <div class="form-group">
-                            <label for="world-height">Height</label>
-                            <input type="number" id="world-height" value="32" min="8" max="64">
-                        </div>
-                        <div class="form-group">
-                            <label for="world-years">Pre-History Years</label>
-                            <input type="number" id="world-years" value="100" min="0" max="1000">
-                        </div>
                     </div>
                     <div class="form-group">
                         <label for="world-seed">Seed (optional)</label>
                         <input type="number" id="world-seed" placeholder="Random if empty">
                     </div>
-                    <button type="submit" class="btn">Generate World</button>
-                </form>
-                <div id="create-status" style="margin-top: 1rem;"></div>
+                </div>
+                <div class="form-grid" style="margin-top: 1rem;">
+                    <div class="form-group">
+                        <label for="world-width">Width</label>
+                        <input type="number" id="world-width" value="32" min="8" max="64">
+                    </div>
+                    <div class="form-group">
+                        <label for="world-height">Height</label>
+                        <input type="number" id="world-height" value="32" min="8" max="64">
+                    </div>
+                    <div class="form-group">
+                        <label for="world-years">Pre-History Years</label>
+                        <input type="number" id="world-years" value="100" min="0" max="1000">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">
+                    Generate World
+                </button>
+            </form>
+            <div id="create-status" style="margin-top: 1rem;"></div>
+        </div>
+
+        <!-- World Selection -->
+        <div class="card" id="worlds-section">
+            <h2>📁 Saved Worlds</h2>
+            <div id="worlds-list">
+                <p class="loading">Loading worlds</p>
+            </div>
+        </div>
+
+        <!-- World View (hidden by default) -->
+        <div class="card" id="world-view" style="display: none;">
+            <div class="back-bar">
+                <h2 id="view-world-name">World Name</h2>
+                <button class="btn btn-secondary" onclick="hideWorldView()">
+                    ← Back to List
+                </button>
             </div>
 
-            <!-- World Selection -->
-            <div class="card" id="worlds-section">
-                <h2>Saved Worlds</h2>
-                <div id="worlds-list" class="worlds-list">
-                    <div class="loading">Loading worlds...</div>
+            <!-- Tabs -->
+            <div class="tabs">
+                <div class="tab active" onclick="showTab('map')">🗺️ Map</div>
+                <div class="tab" onclick="showTab('dashboard')">📊 Dashboard</div>
+                <div class="tab" onclick="showTab('history')">📜 History</div>
+                <div class="tab" onclick="showTab('figures')">👤 Figures</div>
+            </div>
+
+            <!-- Map Tab -->
+            <div id="tab-map" class="tab-content active">
+                <div class="map-wrapper">
+                    <canvas id="map-canvas"></canvas>
+                    
+                    <!-- Map Controls -->
+                    <div class="map-controls">
+                        <button class="map-control-btn" onclick="zoomIn()" title="Zoom In">+</button>
+                        <button class="map-control-btn" onclick="zoomOut()" title="Zoom Out">−</button>
+                        <button class="map-control-btn" onclick="resetView()" title="Reset View">⟲</button>
+                    </div>
+                    
+                    <!-- Map Info Overlay -->
+                    <div class="map-overlay">
+                        <span>Zoom: <span id="zoom-level" class="zoom-level">100%</span></span>
+                    </div>
+                </div>
+                
+                <!-- Map Options -->
+                <div class="toggle-group">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-elevation" onchange="toggleElevation()">
+                        Show Elevation
+                    </label>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-resources" onchange="toggleResources()">
+                        Show Resources
+                    </label>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-boundaries" onchange="toggleBoundaries()">
+                        Show Political Boundaries
+                    </label>
+                </div>
+                
+                <!-- Map Legend -->
+                <div class="map-legend" id="map-legend">
+                    <!-- Populated by JS -->
+                </div>
+                
+                <!-- Instructions -->
+                <p style="margin-top: 1rem; font-size: 0.85rem; color: #666;">
+                    <strong>Controls:</strong> Drag to pan • Scroll to zoom • Click for details
+                </p>
+            </div>
+
+            <!-- Dashboard Tab -->
+            <div id="tab-dashboard" class="tab-content">
+                <div id="dashboard-container">
+                    <p class="loading">Loading dashboard</p>
                 </div>
             </div>
 
-            <!-- World View (hidden by default) -->
-            <div class="card" id="world-view" style="display: none;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <h2 id="view-world-name">World Name</h2>
-                    <button class="btn" onclick="hideWorldView()">Back to List</button>
+            <!-- History Tab -->
+            <div id="tab-history" class="tab-content">
+                <div id="timeline-container">
+                    <p class="loading">Loading timeline</p>
                 </div>
+            </div>
 
-                <div class="tabs" style="margin-top: 1rem;">
-                    <div class="tab active" onclick="showTab('map')">Map</div>
-                    <div class="tab" onclick="showTab('info')">Info</div>
-                    <div class="tab" onclick="showTab('history')">History</div>
-                </div>
-
-                <div id="tab-map" class="tab-content active">
-                    <div id="map-container">
-                        <canvas id="map-canvas"></canvas>
-                    </div>
-                    <div style="margin-top: 1rem;">
-                        <label>
-                            <input type="checkbox" id="show-resources" onchange="renderMap()">
-                            Show Resources
-                        </label>
-                        <label style="margin-left: 1rem;">
-                            <input type="checkbox" id="show-elevation" onchange="renderMap()">
-                            Show Elevation
-                        </label>
-                    </div>
-                </div>
-
-                <div id="tab-info" class="tab-content">
-                    <div class="info-grid" id="world-info">
-                        <!-- Populated by JS -->
-                    </div>
-                </div>
-
-                <div id="tab-history" class="tab-content">
-                    <div class="event-list" id="event-list">
-                        <p style="color: #aaa;">No history events yet.</p>
-                    </div>
+            <!-- Figures Tab -->
+            <div id="tab-figures" class="tab-content">
+                <div id="figures-container">
+                    <p class="loading">Loading figures</p>
                 </div>
             </div>
         </div>
     </main>
 
+    <!-- Tooltip (for map) -->
+    <div id="polygon-tooltip" class="tooltip"></div>
+
+    <!-- Scripts -->
     <script>
+        // API base URL - can be configured for different environments
         const API_BASE = '/api';
-        let currentWorldId = null;
-
-        // Load worlds on page load
-        document.addEventListener('DOMContentLoaded', loadWorlds);
-
-        // Handle form submission
-        document.getElementById('create-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-
-            const name = document.getElementById('world-name').value;
-            const width = parseInt(document.getElementById('world-width').value);
-            const height = parseInt(document.getElementById('world-height').value);
-            const years = parseInt(document.getElementById('world-years').value);
-            const seedInput = document.getElementById('world-seed').value;
-            const seed = seedInput ? parseInt(seedInput) : undefined;
-
-            const statusEl = document.getElementById('create-status');
-            statusEl.innerHTML = '<p class="loading">Generating world...</p>';
-
-            try {
-                const response = await fetch(`${API_BASE}/worlds`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name,
-                        config: {
-                            name,
-                            dimensions: { width, height },
-                            time: { pre_history_years: years },
-                            seed
-                        }
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error('Failed to create world');
-                }
-
-                const world = await response.json();
-                statusEl.innerHTML = `<p style="color: #4caf50;">World "${name}" created successfully!</p>`;
-                loadWorlds();
-            } catch (err) {
-                statusEl.innerHTML = `<div class="error">Error: ${err.message}</div>`;
-            }
-        });
-
-        async function loadWorlds() {
-            const listEl = document.getElementById('worlds-list');
-
-            try {
-                const response = await fetch(`${API_BASE}/worlds`);
-                if (!response.ok) throw new Error('Failed to load worlds');
-
-                const worlds = await response.json();
-
-                if (worlds.length === 0) {
-                    listEl.innerHTML = '<p style="color: #aaa;">No saved worlds yet.</p>';
-                    return;
-                }
-
-                listEl.innerHTML = worlds.map(world => `
-                    <div class="world-card" onclick="loadWorld('${world.id}')">
-                        <h3>${world.name}</h3>
-                        <p>Year ${world.current_year} | ${world.config.dimensions.width}x${world.config.dimensions.height}</p>
-                        <p style="font-size: 0.75rem; color: #666;">Created: ${new Date(world.created_at).toLocaleDateString()}</p>
-                    </div>
-                `).join('');
-            } catch (err) {
-                listEl.innerHTML = `<div class="error">Error: ${err.message}</div>`;
-            }
-        }
-
-        async function loadWorld(id) {
-            currentWorldId = id;
-            const viewEl = document.getElementById('world-view');
-            const nameEl = document.getElementById('view-world-name');
-
-            viewEl.style.display = 'block';
-            document.getElementById('worlds-section').style.display = 'none';
-            document.getElementById('create-section').style.display = 'none';
-
-            try {
-                const response = await fetch(`${API_BASE}/worlds/${id}`);
-                if (!response.ok) throw new Error('Failed to load world');
-
-                const world = await response.json();
-                nameEl.textContent = world.name;
-
-                // Load map
-                await loadMap(id);
-
-                // Load info
-                loadWorldInfo(world);
-
-                // Load history
-                loadHistory(id);
-            } catch (err) {
-                alert('Error loading world: ' + err.message);
-            }
-        }
-
-        async function loadMap(id) {
-            try {
-                const response = await fetch(`${API_BASE}/worlds/${id}/map`);
-                if (!response.ok) throw new Error('Failed to load map');
-
-                const mapData = await response.json();
-                renderMapData(mapData);
-            } catch (err) {
-                console.error('Map load error:', err);
-            }
-        }
-
-        function renderMapData(mapData) {
-            const canvas = document.getElementById('map-canvas');
-            const ctx = canvas.getContext('2d');
-            const container = document.getElementById('map-container');
-
-            canvas.width = container.clientWidth;
-            canvas.height = container.clientHeight;
-
-            const width = canvas.width;
-            const height = canvas.height;
-
-            // Clear
-            ctx.fillStyle = '#0f3460';
-            ctx.fillRect(0, 0, width, height);
-
-            // Calculate scale
-            const scaleX = width / mapData.width;
-            const scaleY = height / mapData.height;
-            const scale = Math.min(scaleX, scaleY);
-            const offsetX = (width - mapData.width * scale) / 2;
-            const offsetY = (height - mapData.height * scale) / 2;
-
-            // Draw polygons
-            const showElevation = document.getElementById('show-elevation').checked;
-            const showResources = document.getElementById('show-resources').checked;
-
-            for (const poly of mapData.polygons) {
-                if (poly.vertices.length < 3) continue;
-
-                ctx.beginPath();
-                const first = poly.vertices[0];
-                ctx.moveTo(first.x * scale + offsetX, first.y * scale + offsetY);
-
-                for (let i = 1; i < poly.vertices.length; i++) {
-                    const v = poly.vertices[i];
-                    ctx.lineTo(v.x * scale + offsetX, v.y * scale + offsetY);
-                }
-                ctx.closePath();
-
-                // Color based on elevation or biome
-                if (showElevation) {
-                    const elev = poly.elevation;
-                    const r = Math.floor(elev * 200);
-                    const g = Math.floor((1 - elev) * 150 + 50);
-                    const b = Math.floor(50 + elev * 50);
-                    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-                } else {
-                    // Biome colors
-                    const colors = {
-                        0: 'rgb(0, 100, 0)',    // Tropical rainforest
-                        1: 'rgb(154, 205, 50)',   // Tropical savanna
-                        2: 'rgb(34, 139, 34)',    // Forest
-                        3: 'rgb(237, 201, 175)', // Desert
-                        4: 'rgb(0, 119, 190)',   // Ocean
-                        5: 'rgb(139, 137, 137)', // Mountain
-                        6: 'rgb(124, 252, 0)',   // Grassland
-                        default: 'rgb(100, 100, 100)'
-                    };
-                    ctx.fillStyle = colors[poly.biome] || colors.default;
-                }
-
-                ctx.fill();
-                ctx.strokeStyle = 'rgba(0,0,0,0.2)';
-                ctx.stroke();
-            }
-        }
-
-        function renderMap() {
-            if (currentWorldId) {
-                loadMap(currentWorldId);
-            }
-        }
-
-        function loadWorldInfo(world) {
-            const infoEl = document.getElementById('world-info');
-            infoEl.innerHTML = `
-                <div class="info-item">
-                    <div class="value">${world.current_year}</div>
-                    <div class="label">Current Year</div>
-                </div>
-                <div class="info-item">
-                    <div class="value">${world.config.dimensions.width}x${world.config.dimensions.height}</div>
-                    <div class="label">Map Size</div>
-                </div>
-                <div class="info-item">
-                    <div class="value">${world.config.time.pre_history_years}</div>
-                    <div class="label">Pre-History Years</div>
-                </div>
-                <div class="info-item">
-                    <div class="value">${world.seed || 'Random'}</div>
-                    <div class="label">Seed</div>
-                </div>
-            `;
-        }
-
-        async function loadHistory(id) {
-            const listEl = document.getElementById('event-list');
-            listEl.innerHTML = '<p class="loading">Loading history...</p>';
-
-            try {
-                const response = await fetch(`${API_BASE}/worlds/${id}/history`);
-                if (!response.ok) throw new Error('Failed to load history');
-
-                const history = await response.json();
-
-                if (!history.events || history.events.length === 0) {
-                    listEl.innerHTML = '<p style="color: #aaa;">No historical events recorded.</p>';
-                    return;
-                }
-
-                listEl.innerHTML = history.events.map(event => `
-                    <div class="event-item">
-                        <span class="event-year">Year ${event.year}</span>
-                        <strong>${event.event_type}</strong>
-                        <p>${event.description}</p>
-                    </div>
-                `).join('');
-            } catch (err) {
-                listEl.innerHTML = `<div class="error">Error: ${err.message}</div>`;
-            }
-        }
-
-        function showTab(tabName) {
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-
-            document.querySelector(`.tab[onclick="showTab('${tabName}')"]`).classList.add('active');
-            document.getElementById(`tab-${tabName}`).classList.add('active');
-        }
-
-        function hideWorldView() {
-            document.getElementById('world-view').style.display = 'none';
-            document.getElementById('worlds-section').style.display = 'block';
-            document.getElementById('create-section').style.display = 'block';
-            currentWorldId = null;
-        }
     </script>
+    <script src="js/map-view.js"></script>
+    <script src="js/timeline.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/figures.js"></script>
+    <script src="js/app.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 //! Uses Voronoi-based representation as described in SPEC.md Section 3.A.1
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::f64::consts::SQRT_2;
 
 /// A 2D point with x,y coordinates
@@ -205,10 +205,10 @@ impl BoundingBox {
         let mut max_y = f64::MIN;
 
         for p in points {
-            min_x = min_x.min(*p.x);
-            min_y = min_y.min(*p.y);
-            max_x = max_x.max(*p.x);
-            max_y = max_y.max(*p.y);
+            min_x = min_x.min(p.x);
+            min_y = min_y.min(p.y);
+            max_x = max_x.max(p.x);
+            max_y = max_y.max(p.y);
         }
 
         Some(Self {
@@ -242,14 +242,18 @@ impl BoundingBox {
 
     /// Check if a point is inside the bounding box
     pub fn contains(&self, point: Point2D) -> bool {
-        point.x >= self.min.x && point.x <= self.max.x
-            && point.y >= self.min.y && point.y <= self.max.y
+        point.x >= self.min.x
+            && point.x <= self.max.x
+            && point.y >= self.min.y
+            && point.y <= self.max.y
     }
 
     /// Check if this box intersects another
     pub fn intersects(&self, other: &BoundingBox) -> bool {
-        self.min.x <= other.max.x && self.max.x >= other.min.x
-            && self.min.y <= other.max.y && self.max.y >= other.min.y
+        self.min.x <= other.max.x
+            && self.max.x >= other.min.x
+            && self.min.y <= other.max.y
+            && self.max.y >= other.min.y
     }
 
     /// Get the center of the bounding box
@@ -489,7 +493,11 @@ impl Polygon {
 
     /// Check if polygon is coastal (land adjacent to ocean)
     pub fn is_coastal(&self) -> bool {
-        !self.is_ocean && self.neighbors.iter().any(|n| *n == self.id || self.is_ocean)
+        !self.is_ocean
+            && self
+                .neighbors
+                .iter()
+                .any(|n| *n == self.id || self.is_ocean)
     }
 }
 
@@ -508,7 +516,7 @@ pub struct PolygonMesh {
 
     /// Map from polygon ID to index in polygons vector
     #[serde(skip)]
-    id_to_index: HashMap<u32, usize>,
+    id_to_index: BTreeMap<u32, usize>,
 }
 
 impl PolygonMesh {
@@ -519,7 +527,7 @@ impl PolygonMesh {
             width,
             height,
             bounds: BoundingBox::unit(),
-            id_to_index: HashMap::new(),
+            id_to_index: BTreeMap::new(),
         }
     }
 
@@ -533,12 +541,16 @@ impl PolygonMesh {
 
     /// Get polygon by ID
     pub fn get(&self, id: u32) -> Option<&Polygon> {
-        self.id_to_index.get(&id).and_then(|&i| self.polygons.get(i))
+        self.id_to_index
+            .get(&id)
+            .and_then(|&i| self.polygons.get(i))
     }
 
     /// Get polygon by ID (mutable)
     pub fn get_mut(&mut self, id: u32) -> Option<&mut Polygon> {
-        self.id_to_index.get(&id).and_then(|&i| self.polygons.get_mut(i))
+        self.id_to_index
+            .get(&id)
+            .and_then(|&i| self.polygons.get_mut(i))
     }
 
     /// Get polygon by index
@@ -657,7 +669,7 @@ mod tests {
         ];
         let centroid = Polygon::calculate_centroid(&vertices);
         assert!((centroid.x - 0.5).abs() < 1e-6);
-        assert!((centroid.y - 1.0/3.0).abs() < 1e-6);
+        assert!((centroid.y - 1.0 / 3.0).abs() < 1e-6);
     }
 
     #[test]

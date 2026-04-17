@@ -5,7 +5,14 @@
 pub mod entities;
 pub mod generation;
 
-use entities::{Planet, PolygonMesh};
+use entities::PolygonMesh;
+
+// Re-export for public API
+pub use entities::Planet;
+
+// Import WorldMetadata from persistence
+use crate::history::HistoryState;
+use crate::persistence::WorldMetadata;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -39,11 +46,20 @@ pub struct World {
     /// Generation seed (for reproducibility)
     #[serde(default)]
     pub seed: u64,
+
+    /// Historical data (events, figures, settlements, artifacts)
+    #[serde(default)]
+    pub history: HistoryState,
 }
 
 impl World {
     /// Create a new world with given config
-    pub fn new(name: String, config: super::config::WorldConfig, planet: Planet, seed: u64) -> Self {
+    pub fn new(
+        name: String,
+        config: super::config::WorldConfig,
+        planet: Planet,
+        seed: u64,
+    ) -> Self {
         let now = Utc::now();
         Self {
             id: Uuid::new_v4(),
@@ -54,6 +70,7 @@ impl World {
             config,
             planet,
             seed,
+            history: HistoryState::new(),
         }
     }
 
@@ -65,6 +82,16 @@ impl World {
     /// Get planet mutably
     pub fn planet_mut(&mut self) -> &mut Planet {
         &mut self.planet
+    }
+
+    /// Get history reference
+    pub fn history(&self) -> &HistoryState {
+        &self.history
+    }
+
+    /// Get history mutably
+    pub fn history_mut(&mut self) -> &mut HistoryState {
+        &mut self.history
     }
 
     /// Advance time by a number of years
@@ -86,41 +113,18 @@ impl World {
     }
 }
 
-/// World metadata for listing and API responses
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WorldMetadata {
-    pub id: Uuid,
-    pub name: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-    pub current_year: i32,
-    pub config: super::config::WorldConfig,
-}
-
-impl WorldMetadata {
-    /// Get a summary description
-    pub fn summary(&self) -> String {
-        format!(
-            "{} (Year {}, {}x{})",
-            self.name,
-            self.current_year,
-            self.config.dimensions.width,
-            self.config.dimensions.height
-        )
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::WorldConfig;
 
     #[test]
     fn test_world_creation() {
         let mesh = PolygonMesh::new(4, 4);
-        let geo = super::entities::Geography::new(mesh);
+        let geo = crate::world::entities::Geography::new(mesh);
         let planet = Planet::new("Test World".to_string(), geo);
 
-        let config = super::config::WorldConfig::default();
+        let config = WorldConfig::default();
         let world = World::new("My World".to_string(), config, planet, 12345);
 
         assert_eq!(world.name, "My World");
@@ -130,10 +134,10 @@ mod tests {
     #[test]
     fn test_advance_time() {
         let mesh = PolygonMesh::new(4, 4);
-        let geo = super::entities::Geography::new(mesh);
+        let geo = crate::world::entities::Geography::new(mesh);
         let planet = Planet::new("Test".to_string(), geo);
 
-        let config = super::config::WorldConfig::default();
+        let config = WorldConfig::default();
         let mut world = World::new("Test".to_string(), config, planet, 12345);
 
         world.advance_time(100);

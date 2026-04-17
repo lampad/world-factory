@@ -157,14 +157,15 @@ impl Artifact {
 
     /// Check if artifact is cataclysmic
     pub fn is_cataclysmic(&self) -> bool {
-        self.power > 0.8 && self.effects.iter().any(|e| {
-            matches!(
-                e.effect_type,
-                ArtifactEffectType::TerrainDestruction
-                    | ArtifactEffectType::PopulationDevastation
-                    | ArtifactEffectType::ClimateChange
-            )
-        })
+        self.power > 0.8
+            && self.effects.iter().any(|e| {
+                matches!(
+                    e.effect_type,
+                    ArtifactEffectType::TerrainDestruction
+                        | ArtifactEffectType::PopulationDevastation
+                        | ArtifactEffectType::ClimateChange
+                )
+            })
     }
 }
 
@@ -201,11 +202,7 @@ mod tests {
 
     #[test]
     fn test_artifact_creation() {
-        let artifact = Artifact::new(
-            "Sword of Damocles".to_string(),
-            ArtifactType::Weapon,
-            -500,
-        );
+        let artifact = Artifact::new("Sword of Damocles".to_string(), ArtifactType::Weapon, -500);
 
         assert_eq!(artifact.activation_count, 0);
         assert!(!artifact.was_activated);
@@ -213,11 +210,7 @@ mod tests {
 
     #[test]
     fn test_artifact_activation() {
-        let mut artifact = Artifact::new(
-            "Ring of Power".to_string(),
-            ArtifactType::Relic,
-            -1000,
-        );
+        let mut artifact = Artifact::new("Ring of Power".to_string(), ArtifactType::Relic, -1000);
 
         // First activation should work
         assert!(artifact.can_activate(0));
@@ -234,11 +227,7 @@ mod tests {
 
     #[test]
     fn test_cataclysmic() {
-        let mut artifact = Artifact::new(
-            "Worldender".to_string(),
-            ArtifactType::Device,
-            -2000,
-        );
+        let mut artifact = Artifact::new("Worldender".to_string(), ArtifactType::Device, -2000);
         artifact.power = 0.95;
         artifact.effects.push(ArtifactEffect {
             effect_type: ArtifactEffectType::TerrainDestruction,
