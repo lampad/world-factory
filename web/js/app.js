@@ -4,7 +4,7 @@
  */
 
 // API Configuration
-const API_BASE = '/api';
+const API_BASE = '/api/v1';
 
 // Global state
 let currentWorldId = null;
@@ -316,4 +316,3 @@ window.toggleElevation = toggleElevation;
 window.toggleResources = toggleResources;
 window.toggleBoundaries = toggleBoundaries;
 window.figuresView = figuresView;
-EOF

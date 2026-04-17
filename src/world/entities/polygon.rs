@@ -4,7 +4,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::f64::consts::SQRT_2;
 
 /// A 2D point with x,y coordinates
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -342,6 +341,10 @@ pub struct Polygon {
     #[serde(default)]
     pub is_coast: bool,
 
+    /// Is this an inland lake polygon
+    #[serde(default)]
+    pub is_lake: bool,
+
     /// River volume (0 if no river)
     #[serde(default)]
     pub river_volume: f64,
@@ -368,6 +371,7 @@ impl Polygon {
             is_boundary: false,
             is_ocean: false,
             is_coast: false,
+            is_lake: false,
             river_volume: 0.0,
             distance_from_coast: 0.0,
         }
@@ -478,7 +482,7 @@ impl Polygon {
     }
 
     /// Calculate the border length with another polygon
-    pub fn border_length_with(&self, other_id: u32, other_vertices: &[Point2D]) -> f64 {
+    pub fn border_length_with(&self, _other_id: u32, _other_vertices: &[Point2D]) -> f64 {
         // Find shared edge vertices and calculate length
         // This is a simplified placeholder
         0.0
@@ -559,7 +563,7 @@ impl PolygonMesh {
     }
 
     /// Add a polygon to the mesh
-    pub fn add_polygon(&mut self, mut polygon: Polygon) {
+    pub fn add_polygon(&mut self, polygon: Polygon) {
         let id = polygon.id;
         self.polygons.push(polygon);
         self.id_to_index.insert(id, self.polygons.len() - 1);

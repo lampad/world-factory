@@ -4,7 +4,7 @@
 
 use super::super::entities::polygon::Point2D;
 use super::super::entities::{
-    Biome, BiomeType, NaturalWonders, PolygonMesh, Resource, ResourceDeposit,
+    Biome, NaturalWonders, PolygonMesh, ResourceDeposit,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

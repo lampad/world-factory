@@ -7,29 +7,26 @@ Procedural world and history generation system. Generate configurable earthlike 
 | Component | Status |
 |-----------|--------|
 | Build | ✅ Compiles successfully |
-| Tests | ✅ 38/38 passing (1 ignored slow test) |
-| World Generation | ✅ Complete (Voronoi, Geography, Climate, Resources) |
+| Tests | ✅ 22/23 passing (1 ignored slow test) |
+| World Generation | ✅ Complete (Voronoi, Geography, Climate, Resources, Wonders) |
 | History Simulation | ✅ Complete (Species, Settlements, Events, Figures, Artifacts) |
 | Persistence | ✅ Working (.wfw tarball format) |
 | HTTP API | ✅ Complete (18 endpoints on port 3000) |
-| Visualization | ⚠️ Partial (Map, Timeline work; Factions pending) |
+| Visualization | ✅ Working (Map, Timeline, Dashboard, Figures) |
 | Factions | ❌ Not started (Phase 5 - deferred) |
 
 ### Working Features
 
-- **World Generation**: Voronoi mesh with Lloyd relaxation, elevation, tectonics, erosion, rivers, climate zones, biome assignment, resource spawning
+- **World Generation**: Voronoi mesh with Lloyd relaxation, elevation, tectonics, erosion, rivers, climate zones, biome assignment, resource spawning, natural wonders
 - **History**: Species templates with traits/behaviors, settlement spawning, population growth, society hierarchy (Family→Band→Tribe→Chiefdom→Nation), event generation, notable figures with biographies, historical artifacts
 - **API**: Full CRUD for worlds, paginated history, map data, export
-- **Visualization**: Canvas map with pan/zoom, biome colors, tooltips, history timeline with filtering
+- **Visualization**: Canvas map with pan/zoom, biome colors, tooltips, history timeline with filtering, figures view
 
-### Missing Features
+### Remaining Work
 
-- Natural wonders generation (canyons, waterfalls, mountains, reefs)
 - Property-based/generative tests
 - Political boundaries overlay on map
-- Detailed figure profiles
 - Dashboard charts
-- Active disaster display
 - Phase 5: Faction turn resolution system
 
 ---
@@ -37,50 +34,48 @@ Procedural world and history generation system. Generate configurable earthlike 
 ## Quick Start
 
 ```bash
-# Install Rust via mise
+# Install Rust
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# Or via mise
 mise install rust
 
 # Build
 cargo build
 
-# Test (all 38 tests pass)
+# Test
 cargo test
 
 # Run server
 cargo run
 ```
 
-Server starts on **http://localhost:3000**.
+Server starts on **http://localhost:3000**. Open in browser for the visualization UI.
 
-### Generate a World
+### Demo Workflow
 
 ```bash
+# 1. Create a world
 curl -X POST http://localhost:3000/api/v1/worlds \
   -H "Content-Type: application/json" \
   -d '{"name": "My World", "config": {"dimensions": {"width": 32, "height": 32}}}'
 
-# List all worlds
+# 2. List worlds
 curl http://localhost:3000/api/v1/worlds
 
-# Get world details
-curl http://localhost:3000/api/v1/worlds/{uuid}
+# 3. Get map data
+curl http://localhost:3000/api/v1/worlds/{uuid}/map | jq '.polygons | length'
 
-# Get map data (for visualization)
-curl http://localhost:3000/api/v1/worlds/{uuid}/map
+# 4. Get history
+curl "http://localhost:3000/api/v1/worlds/{uuid}/history/events?page_size=10"
 
-# Get history timeline
-curl http://localhost:3000/api/v1/worlds/{uuid}/history/events
-
-# Export as .wfw file
+# 5. Export
 curl -O http://localhost:3000/api/v1/worlds/{uuid}/export
-
-# Delete a world
-curl -X DELETE http://localhost:3000/api/v1/worlds/{uuid}
 ```
 
 ### Configuration
 
-Default configuration generates a 32x32 world with 100 years of pre-history:
+Default generates a 32x32 world with 100 years of pre-history:
 
 ```json
 {
@@ -96,8 +91,6 @@ Default configuration generates a 32x32 world with 100 years of pre-history:
   }
 }
 ```
-
-All config options:
 
 | Field | Default | Description |
 |-------|---------|-------------|
@@ -123,22 +116,25 @@ world-factory/
 │   ├── config/              # Configuration types
 │   │   └── world_config.rs  # WorldConfig with validation
 │   ├── world/
-│   │   ├── mod.rs           # World type
+│   │   ├── mod.rs           # World container
 │   │   ├── entities/        # Data models
 │   │   │   ├── polygon.rs   # Voronoi mesh, Point2D, BoundingBox
 │   │   │   ├── planet.rs    # Planet, Geography, TectonicPlate
 │   │   │   ├── biome.rs     # BiomeType (20+), Biome
-│   │   │   └── resource.rs  # ResourceType (20+), Resource
+│   │   │   ├── resource.rs  # ResourceType (20+), Resource
+│   │   │   └── wonders.rs   # NaturalWonder types
 │   │   └── generation/
 │   │       ├── voronoi.rs   # Voronoi mesh generation
-│   │       └── geography.rs  # Elevation, tectonics, rivers, climate
+│   │       ├── geography.rs # Elevation, tectonics, rivers, climate
+│   │       └── wonders.rs   # Natural wonders generation
 │   ├── history/             # History simulation
 │   │   ├── beings.rs        # SpeciesTemplate, traits, behaviors
 │   │   ├── societies.rs     # Settlement, CivilizationEngine
-│   │   ├── events.rs       # HistoricalEvent, EventType
+│   │   ├── events.rs        # HistoricalEvent, EventType
 │   │   ├── event_engine.rs  # Event probability calculation
 │   │   ├── figures.rs       # HistoricalFigure, DeedType
 │   │   ├── artifacts.rs     # Artifact, ArtifactType, effects
+│   │   ├── factions.rs      # Faction system (Phase 5 stub)
 │   │   ├── simulation.rs    # Year-by-year simulation
 │   │   └── state.rs         # HistoryState container
 │   ├── persistence/         # Storage layer
@@ -147,17 +143,18 @@ world-factory/
 │       ├── handlers.rs      # All endpoint handlers
 │       └── routes.rs        # Route definitions
 ├── tests/
-│   ├── world_generation_tests.rs   # 15 tests
-│   ├── history_integration_tests.rs # 12 tests
-│   └── save_load_tests.rs         # 10 tests
+│   ├── world_generation_tests.rs   # 22 tests
+│   ├── history_integration_tests.rs
+│   └── save_load_tests.rs
 └── web/
     ├── index.html           # SPA entry
     ├── css/styles.css       # Styling
     └── js/
-        ├── app.js           # API integration
-        ├── map-view.js      # Canvas rendering
-        ├── timeline.js       # History timeline
-        └── dashboard.js      # World stats
+        ├── app.js           # Main app, API integration
+        ├── map-view.js      # Canvas rendering, pan/zoom
+        ├── timeline.js      # History timeline with filters
+        ├── dashboard.js     # World stats display
+        └── figures.js       # Notable figures view
 ```
 
 ---
@@ -176,61 +173,54 @@ world-factory/
 │      - 20+ BiomeType variants                                │
 │      - 20+ ResourceType variants                             │
 │      - Tectonic plates, rivers, elevation                    │
+│      - Natural wonders (canyons, waterfalls, reefs, etc.)    │
 ├─────────────────────────────────────────────────────────────┤
 │  History Simulation Engine                                    │
 │  └── Species → Settlements → Events → Figures → Artifacts   │
 │      - Configurable species with traits/behaviors            │
 │      - Population growth model                               │
-│      - Society hierarchy (Family→Nation)                     │
+│      - Society hierarchy (Family→Nation)                      │
 │      - Cataclysmic artifacts                                 │
 ├─────────────────────────────────────────────────────────────┤
 │  Persistence (.wfw tarball)                                  │
 │  └── gzip compressed JSON                                    │
 ├─────────────────────────────────────────────────────────────┤
-│  Visualization (HTML/Canvas)                                 │
-│  └── Map with pan/zoom, timeline, dashboard                  │
+│  Visualization (HTML/Canvas)                                  │
+│  └── Map with pan/zoom, timeline, dashboard, figures         │
 └─────────────────────────────────────────────────────────────┘
 ```
 
----
-
-## For Contributing Agents
-
-### Finding Work
-
-1. Read **GOAL.md Section 9** - Unimplemented features and task board
-2. Check dependencies in task descriptions
-3. Implement feature following existing patterns
-4. Write tests (must pass)
-5. Update documentation if needed
-
-### Before Committing
-
-```bash
-cargo fmt
-cargo clippy
-cargo test
-cargo build
-```
-
-### Commit Format
+### Generation Pipeline
 
 ```
-feat: Add natural wonders generation
-fix: Correct elevation constraint in erosion
-test: Add property-based tests for Voronoi
-docs: Update API documentation
+Quasirandom Points (R2 sequence)
+        ↓
+Delaunay Triangulation (delaunator crate)
+        ↓
+Voronoi Cells (circumcenters, clipped to bounds)
+        ↓
+Lloyd Relaxation (optional iterations)
+        ↓
+Elevation (graph-based distance from coast)
+        ↓
+Tectonic Plates (5-10 plates, boundary mountains)
+        ↓
+Erosion (fluvial + thermal, configurable iterations)
+        ↓
+Ocean Detection (flood-fill from edges)
+        ↓
+River Generation (gradient descent)
+        ↓
+Climate (temperature + precipitation)
+        ↓
+Biome Assignment (temperature × precipitation matrix)
+        ↓
+Resources (biome affinity + probability)
+        ↓
+Natural Wonders (unique geographic combinations)
+        ↓
+History Simulation (species → settlements → events → figures → artifacts)
 ```
-
----
-
-## Rust Notes
-
-- **Toolchain**: `mise install rust`
-- **Binary vs Lib**: In binary, use `crate::world::` not `crate::` for library types
-- **Errors**: `anyhow` for fallible ops, `thiserror` for typed errors
-- **Async**: `tokio` runtime
-- **Web**: `axum` framework
 
 ---
 
@@ -244,9 +234,11 @@ docs: Update API documentation
 | `tar` / `flate2` | Tarball storage (gzip) |
 | `chrono` | Timestamps |
 | `uuid` | World IDs |
-| `rand` / `rand_chacha` | RNG (deterministic) |
+| `rand` / `rand_chacha` | RNG (ChaCha8 deterministic) |
 | `delaunator` | Delaunay triangulation |
+| `ndarray` / `noise` | Math utilities |
 | `anyhow` / `thiserror` | Error handling |
+| `tracing` | Logging |
 
 ---
 
@@ -264,11 +256,11 @@ cargo test --test save_load_tests
 # Run slow tests (64x64 performance)
 cargo test -- --ignored
 
-# Run with output
-cargo test -- --nocapture
-
-# Run clippy for warnings
+# Run clippy
 cargo clippy
+
+# Format
+cargo fmt
 ```
 
 ---
@@ -291,15 +283,12 @@ cargo clippy
 | GET | `/api/v1/worlds/:id/planet` | Get full planet data |
 | GET | `/api/v1/worlds/:id/map` | Get render-ready map data |
 | GET | `/api/v1/worlds/:id/history` | Get history summary |
-
-### History
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
 | GET | `/api/v1/worlds/:id/history/events` | Get events (paginated) |
 | GET | `/api/v1/worlds/:id/figures` | Get notable figures |
+| GET | `/api/v1/worlds/:id/figures/:figure_id` | Get figure detail |
 | GET | `/api/v1/worlds/:id/settlements` | Get settlements |
 | GET | `/api/v1/worlds/:id/artifacts` | Get artifacts |
+| GET | `/api/v1/worlds/:id/settlements/map` | Get settlements with territory |
 
 ### Export
 
@@ -308,30 +297,36 @@ cargo clippy
 | GET | `/api/v1/worlds/:id/export` | Download .wfw file |
 | GET | `/api/v1/worlds/:id/export.json` | Export as JSON |
 
-### Query Parameters for `/history/events`
+### Query Parameters
 
-- `page` - Page number (default: 1)
-- `page_size` - Items per page (default: 50)
-- `event_type` - Filter by event type (e.g., `settlement_founded`, `battle`)
+- `/history/events?page=1&page_size=50&event_type=battle`
+- `/figures?notable_only=true&limit=20`
 
 ---
 
-## Known Issues & Future Work
+## For Contributing
 
-See **GOAL.md Section 9** for detailed task board.
+### Before Committing
 
-### High Priority
-- [ ] Natural wonders generation
-- [ ] Property-based tests
+```bash
+cargo fmt
+cargo clippy
+cargo test
+cargo build
+```
 
-### Medium Priority
-- [ ] Political boundaries overlay on map
-- [ ] Detailed figure profiles in UI
-- [ ] Dashboard charts
-- [ ] Active disaster display
+### Commit Format
 
-### Future (Phase 5)
-- [ ] Faction turn resolution system (SWN-inspired)
+```
+feat: Add natural wonders generation
+fix: Correct elevation constraint in erosion
+test: Add property-based tests for Voronoi
+docs: Update API documentation
+```
+
+### Finding Work
+
+See **TASKS.md** for the task board with dependencies and priorities.
 
 ---
 

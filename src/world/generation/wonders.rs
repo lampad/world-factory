@@ -8,7 +8,6 @@ use crate::world::entities::wonders::{
     BoundingBox2D, NaturalWonder, WonderCharacteristics, WonderNames, WonderType,
 };
 use crate::world::entities::Geography;
-use rand::prelude::*;
 use rand_chacha::ChaCha8Rng;
 use std::collections::{HashMap, HashSet};
 

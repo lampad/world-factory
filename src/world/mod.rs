@@ -5,7 +5,6 @@
 pub mod entities;
 pub mod generation;
 
-use entities::PolygonMesh;
 
 // Re-export for public API
 pub use entities::Planet;
@@ -19,6 +18,7 @@ use uuid::Uuid;
 
 /// A generated world
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[allow(dead_code)]
 pub struct World {
     /// Unique identifier
     pub id: Uuid,
@@ -74,27 +74,32 @@ impl World {
         }
     }
 
-    /// Get the planet
+        /// Get the planet
+    #[allow(dead_code)]
     pub fn planet(&self) -> &Planet {
         &self.planet
     }
 
     /// Get planet mutably
+    #[allow(dead_code)]
     pub fn planet_mut(&mut self) -> &mut Planet {
         &mut self.planet
     }
 
     /// Get history reference
+    #[allow(dead_code)]
     pub fn history(&self) -> &HistoryState {
         &self.history
     }
 
     /// Get history mutably
+    #[allow(dead_code)]
     pub fn history_mut(&mut self) -> &mut HistoryState {
         &mut self.history
     }
 
     /// Advance time by a number of years
+    #[allow(dead_code)]
     pub fn advance_time(&mut self, years: i32) {
         self.current_year += years;
         self.updated_at = Utc::now();

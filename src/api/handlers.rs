@@ -8,7 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -62,6 +62,7 @@ pub struct ErrorResponse {
 
 /// Generation errors
 #[derive(Debug, Error)]
+#[allow(dead_code)]
 pub enum GenerationError {
     #[error("Voronoi mesh generation failed: {0}")]
     VoronoiGeneration(String),

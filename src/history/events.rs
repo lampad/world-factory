@@ -2,7 +2,6 @@
 //!
 //! Events that shape the world's history.
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

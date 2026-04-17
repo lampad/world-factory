@@ -3,8 +3,6 @@
 //! Procedural world and history generation server with HTML/Canvas visualization.
 
 use anyhow::Result;
-use std::sync::Arc;
-use tokio::sync::RwLock;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 mod api;

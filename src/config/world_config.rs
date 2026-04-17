@@ -8,8 +8,9 @@ use std::path::PathBuf;
 /// Main world configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorldConfig {
-    /// World name
-    pub name: String,
+    /// World name (optional when used as part of CreateWorldRequest)
+    #[serde(default)]
+    pub name: Option<String>,
 
     /// Optional seed for reproducible generation
     #[serde(default)]
@@ -41,7 +42,7 @@ pub struct WorldConfig {
 impl Default for WorldConfig {
     fn default() -> Self {
         Self {
-            name: "Unnamed World".to_string(),
+            name: None,
             seed: None,
             dimensions: DimensionConfig::default(),
             time: TimeConfig::default(),
@@ -442,6 +443,6 @@ time:
   time_scale: "years"
 "#;
         let config = WorldConfig::from_str(yaml).unwrap();
-        assert_eq!(config.name, "Test World");
+        assert_eq!(config.name.unwrap(), "Test World");
     }
 }

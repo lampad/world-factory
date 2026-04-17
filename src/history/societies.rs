@@ -2,7 +2,7 @@
 //!
 //! Handles settlement spawning, population growth, and society hierarchy.
 
-use crate::history::beings::{SpeciesStats, SpeciesTemplate};
+use crate::history::beings::SpeciesTemplate;
 use crate::world::entities::{Biome, BiomeType, Geography, PolygonMesh};
 use rand::prelude::*;
 use rand_chacha::ChaCha8Rng;

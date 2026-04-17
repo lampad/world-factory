@@ -3,36 +3,37 @@
  * Handles canvas rendering, pan/zoom controls, and polygon interactions
  */
 
-// Biome color palette (from biome.rs)
+// Biome color palette (must match src/world/entities/biome.rs BiomeType enum order)
+// Order: Tropical(0-2), Desert(3-4), Temperate(5-9), Boreal(10-11), Polar(12-13), Freshwater(14-16), Hills/Savanna(17-18), Marine(19-22), Mountain(23-24)
 const BIOME_COLORS = {
-    0: { r: 0, g: 100, b: 0 },      // TropicalRainforest
+    0: { r: 0, g: 100, b: 0 },       // TropicalRainforest
     1: { r: 154, g: 205, b: 50 },   // TropicalSavanna
     2: { r: 34, g: 139, b: 34 },    // TropicalSeasonalForest
-    3: { r: 237, g: 201, b: 175 }, // Desert
-    4: { r: 189, g: 183, b: 107 }, // Scrubland
+    3: { r: 237, g: 201, b: 175 },  // Desert
+    4: { r: 189, g: 183, b: 107 },  // Scrubland
     5: { r: 0, g: 80, b: 0 },       // TemperateRainforest
     6: { r: 34, g: 139, b: 34 },    // TemperateForest
     7: { r: 85, g: 107, b: 47 },    // TemperateSeasonalForest
     8: { r: 124, g: 252, b: 0 },    // Grassland
-    9: { r: 107, g: 142, b: 35 },   // Woodland
-    10: { r: 139, g: 119, b: 101 }, // Hills
-    11: { r: 188, g: 170, b: 100 }, // Savanna
-    12: { r: 47, g: 79, b: 79 },    // Swamp
-    13: { r: 0, g: 80, b: 80 },     // Taiga
-    14: { r: 255, g: 250, b: 250 }, // Snow
-    15: { r: 139, g: 137, b: 137 }, // Tundra
-    16: { r: 255, g: 255, b: 255 }, // Arctic
-    17: { r: 30, g: 144, b: 255 },  // Freshwater
-    18: { r: 65, g: 105, b: 225 },  // Lake
-    19: { r: 0, g: 119, b: 190 },    // Ocean
-    20: { r: 106, g: 90, b: 205 },  // Coastal
-    21: { r: 255, g: 127, b: 80 },  // Reef
-    22: { r: 119, g: 107, b: 89 },  // Alpine
-    23: { r: 139, g: 137, b: 137 }, // Mountain
-    24: { r: 139, g: 69, b: 19 },   // Volcanic
+    9: { r: 107, g: 142, b: 35 },  // Woodland
+    10: { r: 0, g: 80, b: 80 },     // Taiga
+    11: { r: 255, g: 250, b: 250 }, // Snow
+    12: { r: 139, g: 137, b: 137 }, // Tundra
+    13: { r: 255, g: 255, b: 255 }, // Arctic
+    14: { r: 30, g: 144, b: 255 }, // Freshwater
+    15: { r: 65, g: 105, b: 225 },  // Lake
+    16: { r: 47, g: 79, b: 79 },    // Swamp
+    17: { r: 139, g: 119, b: 101 }, // Hills
+    18: { r: 188, g: 170, b: 100 }, // Savanna
+    19: { r: 0, g: 119, b: 190 },   // Ocean
+    20: { r: 139, g: 69, b: 19 },   // Volcanic
+    21: { r: 106, g: 90, b: 205 },  // Coastal
+    22: { r: 255, g: 127, b: 80 },  // Reef
+    23: { r: 119, g: 107, b: 89 },  // Alpine
+    24: { r: 139, g: 137, b: 137 }, // Mountain
 };
 
-// Biome names for tooltips
+// Biome names for tooltips (must match src/world/entities/biome.rs BiomeType enum order)
 const BIOME_NAMES = {
     0: 'Tropical Rainforest',
     1: 'Tropical Savanna',
@@ -44,21 +45,21 @@ const BIOME_NAMES = {
     7: 'Temperate Seasonal Forest',
     8: 'Grassland',
     9: 'Woodland',
-    10: 'Hills',
-    11: 'Savanna',
-    12: 'Swamp',
-    13: 'Taiga',
-    14: 'Snow',
-    15: 'Tundra',
-    16: 'Arctic',
-    17: 'Freshwater',
-    18: 'Lake',
+    10: 'Taiga',
+    11: 'Snow',
+    12: 'Tundra',
+    13: 'Arctic',
+    14: 'Freshwater',
+    15: 'Lake',
+    16: 'Swamp',
+    17: 'Hills',
+    18: 'Savanna',
     19: 'Ocean',
-    20: 'Coastal',
-    21: 'Reef',
-    22: 'Alpine',
-    23: 'Mountain',
-    24: 'Volcanic',
+    20: 'Volcanic',
+    21: 'Coastal',
+    22: 'Reef',
+    23: 'Alpine',
+    24: 'Mountain',
 };
 
 // Resource colors
@@ -130,17 +131,39 @@ class MapView {
         const container = this.canvas.parentElement;
         const rect = container.getBoundingClientRect();
         
+        // Use container dimensions, or fall back to canvas CSS dimensions
+        let width = rect.width;
+        let height = rect.height;
+        
+        // If container has 0 dimensions, use canvas's CSS computed height
+        if (width === 0 || height === 0) {
+            // Try to get dimensions from canvas style
+            const style = window.getComputedStyle(this.canvas);
+            const cssHeight = parseFloat(style.height) || 500;
+            const cssWidth = parseFloat(style.width) || 800;
+            
+            // Get parent width from computed style
+            const parentStyle = window.getComputedStyle(container);
+            const parentWidth = parseFloat(parentStyle.width) || cssWidth;
+            
+            width = width || parentWidth;
+            height = height || cssHeight;
+        }
+        
         // Use device pixel ratio for sharp rendering
         const dpr = window.devicePixelRatio || 1;
-        this.canvas.width = rect.width * dpr;
-        this.canvas.height = rect.height * dpr;
-        this.canvas.style.width = rect.width + 'px';
-        this.canvas.style.height = rect.height + 'px';
+        this.canvas.width = width * dpr;
+        this.canvas.height = height * dpr;
+        this.canvas.style.width = width + 'px';
+        this.canvas.style.height = height + 'px';
+        
+        // Reset transform before applying new scale (ctx.scale() is cumulative!)
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
         this.ctx.scale(dpr, dpr);
         
         // Update dimensions
-        this.displayWidth = rect.width;
-        this.displayHeight = rect.height;
+        this.displayWidth = width;
+        this.displayHeight = height;
         
         // Re-render if we have data
         if (this.mapData) {
@@ -415,6 +438,8 @@ class MapView {
         this.zoom = 1.0;
         this.panX = 0;
         this.panY = 0;
+        // Ensure canvas has correct dimensions (might not be set if canvas was hidden during init)
+        this.resize();
         this.calculateTransform();
         this.render();
         this.updateZoomDisplay();
@@ -511,7 +536,7 @@ class MapView {
             }
             ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         } else {
-            const color = BIOME_COLORS[polygon.biome] || { r: 100, g: 100, b: 100 };
+            const color = BIOME_COLORS[polygon.biome] || { r: 128, g: 128, b: 128 };
             ctx.fillStyle = `rgb(${color.r}, ${color.g}, ${color.b})`;
         }
         
@@ -618,6 +643,12 @@ class MapView {
         return this.showBoundaries;
     }
     
+    toggleResources() {
+        this.showResources = !this.showResources;
+        this.render();
+        return this.showResources;
+    }
+    
     async loadSettlementsData(worldId) {
         try {
             const response = await fetch(`${API_BASE}/worlds/${worldId}/settlements/map`);
@@ -721,15 +752,22 @@ class MapView {
     }
     
     generateLegend() {
+        // Show key biomes that appear on the map
         const legendItems = [
             { name: 'Ocean', color: BIOME_COLORS[19] },
             { name: 'Tropical Rainforest', color: BIOME_COLORS[0] },
             { name: 'Tropical Savanna', color: BIOME_COLORS[1] },
-            { name: 'Temperate Forest', color: BIOME_COLORS[6] },
             { name: 'Desert', color: BIOME_COLORS[3] },
-            { name: 'Mountain', color: BIOME_COLORS[23] },
+            { name: 'Temperate Rainforest', color: BIOME_COLORS[5] },
+            { name: 'Temperate Forest', color: BIOME_COLORS[6] },
             { name: 'Grassland', color: BIOME_COLORS[8] },
-            { name: 'Tundra', color: BIOME_COLORS[15] },
+            { name: 'Taiga', color: BIOME_COLORS[10] },
+            { name: 'Tundra', color: BIOME_COLORS[12] },
+            { name: 'Swamp', color: BIOME_COLORS[16] },
+            { name: 'Freshwater', color: BIOME_COLORS[14] },
+            { name: 'Coastal', color: BIOME_COLORS[21] },
+            { name: 'Alpine', color: BIOME_COLORS[23] },
+            { name: 'Mountain', color: BIOME_COLORS[24] },
         ];
         
         return legendItems.map(item => `

@@ -55,7 +55,7 @@ class Dashboard {
     
     calculateBiomeStats(planet) {
         const biomeCounts = {};
-        const totalPolygons = planet.geography?.mesh?.length || 0;
+        const totalPolygons = planet.geography?.mesh?.polygons?.length || 0;
         
         if (planet.geography?.biomes) {
             for (const [polyId, biome] of Object.entries(planet.geography.biomes)) {
@@ -427,6 +427,12 @@ class Dashboard {
         `;
     }
     
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
     showError(message) {
         if (this.container) {
             this.container.innerHTML = `<div class="error">${message}</div>`;
@@ -436,4 +442,3 @@ class Dashboard {
 
 // Export for use in main app
 window.Dashboard = Dashboard;
-EOF

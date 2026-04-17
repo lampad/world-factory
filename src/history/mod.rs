@@ -2,24 +2,25 @@
 //!
 //! Will contain beings, societies, events, figures, and artifacts.
 
+#[allow(dead_code)]
 pub mod artifacts;
+#[allow(dead_code)]
 pub mod beings;
+#[allow(dead_code)]
 pub mod events;
+#[allow(dead_code)]
 pub mod factions;
+#[allow(dead_code)]
 pub mod figures;
+#[allow(dead_code)]
 pub mod simulation;
+#[allow(dead_code)]
 pub mod societies;
+#[allow(dead_code)]
 pub mod state;
 
 pub use artifacts::Artifact;
-pub use beings::{
-    Behavior, BehaviorCategory, BehaviorTrigger, GovernmentType, SocietyType, SpeciesError,
-    SpeciesStats, SpeciesTemplate, Trait, TraitModifiers, TriggerType, CHIEFDOM_MAX_POPULATION,
-    CHIEFDOM_MIN_POPULATION, NATION_MIN_POPULATION, TRIBE_MAX_POPULATION, TRIBE_MIN_POPULATION,
-};
 pub use events::HistoricalEvent;
-pub use factions::{Faction, FactionError};
 pub use figures::HistoricalFigure;
-pub use simulation::{simulate_history, SimulationResult, SimulationStats};
 pub use societies::Settlement;
 pub use state::HistoryState;

@@ -93,6 +93,7 @@ pub fn generate_voronoi_mesh(
                 is_boundary: false,
                 is_ocean: false,
                 is_coast: false,
+                is_lake: false,
                 river_volume: 0.0,
                 distance_from_coast: 0.0,
             });

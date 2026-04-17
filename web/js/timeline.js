@@ -178,9 +178,24 @@ class Timeline {
     
     renderEvent(event) {
         const type = this.getEventType(event);
-        const year = event.year || '?';
+        // Use nullish coalescing (??) instead of || to handle year 0 correctly
+        const year = event.year ?? '?';
         const description = event.description || 'No description available.';
-        const participants = event.participants?.join(', ') || '';
+        
+        // Format participants as readable strings (each is an object with participant_type, id, role)
+        let participantsStr = '';
+        if (event.participants && event.participants.length > 0) {
+            const participantLabels = event.participants.map(p => {
+                if (typeof p === 'object') {
+                    // Extract readable info from participant object
+                    const type = p.participant_type || p.type || 'unknown';
+                    const role = p.role || '';
+                    return role ? `${type} (${role})` : type;
+                }
+                return String(p);
+            });
+            participantsStr = participantLabels.join(', ');
+        }
         
         return `
             <div class="timeline-event event-type-${type}">
@@ -189,7 +204,7 @@ class Timeline {
                     <span class="type">${event.event_type || 'Event'}</span>
                 </div>
                 <div class="description">${this.escapeHtml(description)}</div>
-                ${participants ? `<div class="participants">Participants: ${this.escapeHtml(participants)}</div>` : ''}
+                ${participantsStr ? `<div class="participants">Participants: ${this.escapeHtml(participantsStr)}</div>` : ''}
             </div>
         `;
     }
@@ -282,4 +297,3 @@ class Timeline {
 
 // Export for use in main app
 window.Timeline = Timeline;
-EOF

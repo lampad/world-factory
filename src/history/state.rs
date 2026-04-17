@@ -47,7 +47,7 @@ impl HistoryState {
 
     /// Add an event
     pub fn add_event(&mut self, event: HistoricalEvent) {
-        let idx = self.events.len();
+        let _idx = self.events.len();
         self.events.push(event);
         self.rebuild_event_index();
     }

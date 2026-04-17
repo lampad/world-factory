@@ -2,16 +2,24 @@
 //!
 //! Core types for representing a world: polygons, biomes, resources, etc.
 
+#[allow(dead_code)]
 pub mod biome;
+#[allow(dead_code)]
 pub mod planet;
+#[allow(dead_code)]
 pub mod polygon;
+#[allow(dead_code)]
 pub mod resource;
+#[allow(dead_code)]
 pub mod wonders;
 
-pub use biome::{Biome, BiomeType, ClimateZone};
+#[allow(dead_code)]
+pub use biome::{Biome, BiomeType};
+#[allow(dead_code)]
 pub use planet::{Geography, Planet, PlateBoundary, PlateBoundaryType, PlateType, TectonicPlate};
-pub use polygon::{BoundingBox, Point2D, Polygon, PolygonMesh};
-pub use resource::{Resource, ResourceDeposit, ResourceType};
-pub use wonders::{
-    BoundingBox2D, NaturalWonder, NaturalWonders, WonderCharacteristics, WonderNames, WonderType,
-};
+#[allow(dead_code)]
+pub use polygon::PolygonMesh;
+#[allow(dead_code)]
+pub use resource::ResourceDeposit;
+#[allow(dead_code)]
+pub use wonders::NaturalWonders;

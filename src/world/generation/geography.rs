@@ -8,7 +8,7 @@ use crate::config::{
 use crate::world::entities::{
     polygon::Point2D,
     resource::{Resource, ResourceDeposit, ResourceType},
-    Biome, BiomeType, Geography, Planet, Polygon, PolygonMesh,
+    Biome, BiomeType, Geography, PolygonMesh,
 };
 use crate::world::generation::wonders::WonderGenerator;
 use rand::prelude::*;
@@ -16,6 +16,7 @@ use rand_chacha::ChaCha8Rng;
 use std::collections::HashMap;
 
 /// Geography generator
+#[allow(dead_code)]
 pub struct GeographyGenerator {
     config: GeographyConfig,
     climate_config: ClimateConfig,
@@ -83,8 +84,16 @@ impl GeographyGenerator {
 
         let max_dist = (center.x * center.x * 2.0 + center.y * center.y * 2.0).sqrt();
 
+        // Seed-dependent center offset for varied world shapes
+        // Generate offsets in range [-0.15, 0.15] of world dimensions
+        let seed_factor = (self.seed % 1000) as f64 / 1000.0;
+        let offset_x = (seed_factor - 0.5) * 0.3 * geography.mesh.width as f64;
+        let offset_y = ((self.seed / 1000) % 1000) as f64 / 1000.0;
+        let offset_y = (offset_y - 0.5) * 0.3 * geography.mesh.height as f64;
+        let varied_center = Point2D::new(center.x + offset_x, center.y + offset_y);
+
         for poly in &mut geography.mesh.polygons {
-            let dist_from_center = center.distance_to(poly.centroid) / max_dist;
+            let dist_from_center = varied_center.distance_to(poly.centroid) / max_dist;
 
             // Base elevation - gradually decreasing from center outward
             // Higher base to create more land, but with ocean transition
@@ -122,8 +131,8 @@ impl GeographyGenerator {
     fn identify_oceans(&mut self, geography: &mut Geography) {
         let sea_level = self.config.sea_level;
 
-        // First pass: identify ocean polygon IDs
-        let ocean_ids: Vec<u32> = geography
+        // First pass: identify ocean polygon IDs by elevation
+        let potential_ocean_ids: Vec<u32> = geography
             .mesh
             .polygons
             .iter()
@@ -131,15 +140,36 @@ impl GeographyGenerator {
             .map(|poly| poly.id)
             .collect();
 
-        // Set oceans on polygons and in geography
-        for &id in &ocean_ids {
+        // Find the largest connected ocean region (flood-fill connectivity check)
+        // This ensures we don't have isolated inland "oceans"
+        let ocean_regions = self.find_connected_regions(&potential_ocean_ids, geography);
+
+        // Keep only the largest ocean region
+        let true_ocean_ids: Vec<u32> = if let Some(largest) = ocean_regions.iter().max_by_key(|r| r.len()) {
+            largest.clone()
+        } else {
+            Vec::new()
+        };
+
+        // Mark the true oceans
+        for &id in &true_ocean_ids {
             if let Some(poly) = geography.mesh.get_mut(id) {
                 poly.is_ocean = true;
             }
             geography.set_ocean(id);
         }
 
-        // Second pass: identify coastline polygon IDs
+        // Mark inland lakes (elevation-based ocean but not connected to main ocean)
+        for &id in &potential_ocean_ids {
+            if !true_ocean_ids.contains(&id) {
+                if let Some(poly) = geography.mesh.get_mut(id) {
+                    // Keep low elevation but mark as lake, not ocean
+                    poly.is_lake = true;
+                }
+            }
+        }
+
+        // Second pass: identify coastline polygon IDs (only from connected ocean)
         let coast_ids: Vec<u32> = geography
             .mesh
             .polygons
@@ -166,6 +196,45 @@ impl GeographyGenerator {
             }
             geography.set_coastline(id);
         }
+    }
+
+    /// Find all connected regions using flood-fill (BFS)
+    fn find_connected_regions(&self, start_ids: &[u32], geography: &Geography) -> Vec<Vec<u32>> {
+        let mut visited: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut regions: Vec<Vec<u32>> = Vec::new();
+
+        for &start_id in start_ids {
+            if visited.contains(&start_id) {
+                continue;
+            }
+
+            // BFS from this start point
+            let mut region: Vec<u32> = Vec::new();
+            let mut queue: Vec<u32> = vec![start_id];
+
+            while let Some(poly_id) = queue.pop() {
+                if visited.contains(&poly_id) {
+                    continue;
+                }
+                visited.insert(poly_id);
+                region.push(poly_id);
+
+                // Add neighbors that are also potential oceans
+                if let Some(poly) = geography.mesh.get(poly_id) {
+                    for &neighbor_id in &poly.neighbors {
+                        if !visited.contains(&neighbor_id) && start_ids.contains(&neighbor_id) {
+                            queue.push(neighbor_id);
+                        }
+                    }
+                }
+            }
+
+            if !region.is_empty() {
+                regions.push(region);
+            }
+        }
+
+        regions
     }
 
     /// Generate tectonic plates
@@ -338,7 +407,7 @@ impl GeographyGenerator {
                 }
 
                 // Calculate erosion
-                if let Some(neighbor_id) = lowest_neighbor_id {
+                if let Some(_neighbor_id) = lowest_neighbor_id {
                     let elevation_diff = poly.elevation - lowest_elevation;
                     let erosion = elevation_diff * 0.001 * poly.moisture.max(0.2);
 
@@ -483,7 +552,7 @@ impl GeographyGenerator {
             .iter()
             .map(|poly| {
                 // Normalize centroid to 0-1 range
-                let norm_x = poly.centroid.x / width;
+                let _norm_x = poly.centroid.x / width;
                 let norm_y = poly.centroid.y / height;
 
                 if poly.is_ocean {
@@ -589,11 +658,53 @@ impl GeographyGenerator {
         for poly in &geography.mesh.polygons {
             let biome = Biome::new(poly.temperature, poly.moisture, poly.elevation);
 
-            // Special handling for oceans
+            // Special handling for oceans and lakes
             let final_biome = if poly.is_ocean {
                 BiomeType::Ocean
-            } else if poly.is_coast && poly.moisture > 0.8 {
-                BiomeType::Coastal
+            } else if poly.is_lake {
+                // Inland lakes should be freshwater or lake biome
+                if poly.moisture > 0.8 && poly.temperature > 0.4 {
+                    BiomeType::Swamp
+                } else if poly.temperature < 0.3 {
+                    BiomeType::Lake
+                } else {
+                    BiomeType::Freshwater
+                }
+            } else if poly.is_coast {
+                // Coastal areas get appropriate biome based on moisture
+                // but coast status should influence the decision
+                if poly.moisture > 0.85 {
+                    BiomeType::Coastal
+                } else if poly.moisture > 0.6 {
+                    // Marshy coast
+                    if poly.temperature > 0.6 {
+                        BiomeType::Swamp
+                    } else {
+                        BiomeType::Coastal
+                    }
+                } else if poly.elevation > 0.5 {
+                    // High coastal (cliffs, etc.) - prefer Mountain over Desert
+                    if poly.temperature < 0.3 {
+                        BiomeType::Mountain
+                    } else if poly.temperature > 0.7 && poly.moisture < 0.3 {
+                        BiomeType::Scrubland
+                    } else {
+                        BiomeType::Mountain
+                    }
+                } else {
+                    // Regular coastal
+                    biome.biome_type
+                }
+            } else if poly.elevation > 0.75 {
+                // High elevation - Alpine unless coastal modifies it
+                BiomeType::Alpine
+            } else if poly.elevation > 0.55 {
+                // Medium-high elevation - Mountain unless coastal
+                if poly.temperature < 0.2 {
+                    BiomeType::Snow
+                } else {
+                    BiomeType::Mountain
+                }
             } else {
                 biome.biome_type
             };

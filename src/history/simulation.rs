@@ -29,15 +29,18 @@ pub struct SimulationStats {
 
 /// Result of a simulation run
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct SimulationResult {
     pub world: World,
     pub stats: SimulationStats,
 }
 
 /// Main history simulation engine
+#[allow(dead_code)]
 pub struct HistorySimulator {
     rng: ChaCha8Rng,
     species: SpeciesTemplate,
+    #[allow(dead_code)]
     carrying_capacity: CarryingCapacity,
     civ_engine: CivilizationEngine,
     disaster_frequency: f64,
@@ -46,7 +49,7 @@ pub struct HistorySimulator {
 impl HistorySimulator {
     /// Create a new history simulator with a seed
     pub fn new(seed: u64, species: SpeciesTemplate, disaster_frequency: DisasterFrequency) -> Self {
-        let mut rng = ChaCha8Rng::seed_from_u64(seed);
+        let rng = ChaCha8Rng::seed_from_u64(seed);
         let carrying_capacity = CarryingCapacity::default();
         let civ_engine = CivilizationEngine::new(seed);
 
@@ -79,7 +82,7 @@ impl HistorySimulator {
         // Step 1: Initialize settlements
         self.initialize_settlements(world, &mut stats);
 
-        // Step 2: Simulate year by year
+        // Step 2: Simulate year by year (starting at year 1)
         for year in 1..=years {
             self.simulate_year(world, year as i32, &mut stats);
         }
@@ -114,15 +117,29 @@ impl HistorySimulator {
             settlements_to_add.push(settlement);
         }
 
-        // Add all settlements
-        for settlement in settlements_to_add {
+        // Add all settlements - spread founding years across the pre-history period
+        // Initial settlements are founded in the early years, with natural variation
+        let settlement_count = settlements_to_add.len();
+        let founding_span = (stats.years_simulated as f64 * 0.5).max(10.0) as i32; // First 50% of years, min 10
+        
+        for (idx, settlement) in settlements_to_add.into_iter().enumerate() {
             world.history.add_settlement(settlement.clone());
             stats.settlements_spawned += 1;
 
-            // Record founding event
+            // Distribute founding years across the founding span
+            // with slight clustering toward earlier years
+            let base_year = if settlement_count > 1 {
+                let t = idx as f64 / (settlement_count - 1).max(1) as f64;
+                let spread_year = (t.sqrt() * (founding_span - 1) as f64) as i32 + 1;
+                spread_year.max(1).min(founding_span)
+            } else {
+                // Single settlement: random year in early period
+                self.rng.gen_range(1..=(founding_span / 2))
+            };
+            
             let mut event = HistoricalEvent::new(
                 EventType::SettlementFounded,
-                0,
+                base_year,
                 format!("{} was founded", settlement.name),
             );
             event.location_id = Some(settlement.location);
@@ -154,9 +171,10 @@ impl HistorySimulator {
             world.history.add_settlement(virtual_settlement.clone());
             stats.settlements_spawned += 1;
 
+            let founding_year: i32 = 1;
             let mut event = HistoricalEvent::new(
                 EventType::SettlementFounded,
-                0,
+                founding_year,
                 "The First Settlement was founded".to_string(),
             );
             event.location_id = Some(first_biome_id);
@@ -188,7 +206,7 @@ impl HistorySimulator {
                 .find(|s| s.id == settlement_id)
             {
                 if let Some(biome) = world.planet.geography.get_biome(settlement.location) {
-                    let result = self.civ_engine.calculate_population_growth(
+                    let _result = self.civ_engine.calculate_population_growth(
                         settlement,
                         &self.species,
                         biome,
@@ -541,7 +559,7 @@ pub fn simulate_history(world: &mut World, config: &WorldConfig) -> SimulationSt
     let species = config
         .species
         .first()
-        .map(|s| SpeciesTemplate::human())
+        .map(|_s| SpeciesTemplate::human())
         .unwrap_or_default();
 
     let disaster_freq = config.climate.disaster_frequency;
