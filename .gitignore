@@ -10,3 +10,7 @@ target/
 
 # OS
 .DS_Store
+
+# Build artifacts
+world-factory/
+test-results/
