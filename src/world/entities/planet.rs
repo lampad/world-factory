@@ -2,9 +2,11 @@
 //!
 //! Core types for representing a planet's physical characteristics.
 
-use serde::{Deserialize, Serialize};
-use super::super::entities::{PolygonMesh, Biome, BiomeType, Resource, ResourceDeposit};
 use super::super::entities::polygon::Point2D;
+use super::super::entities::{
+    Biome, NaturalWonders, PolygonMesh, ResourceDeposit,
+};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// A tectonic plate
@@ -114,6 +116,10 @@ pub struct Geography {
     /// Map of ocean polygon IDs
     #[serde(skip)]
     ocean_ids: Vec<u32>,
+
+    /// Natural wonders
+    #[serde(default)]
+    pub natural_wonders: NaturalWonders,
 }
 
 impl Geography {
@@ -130,6 +136,7 @@ impl Geography {
             sea_level: 0.3,
             coastline_ids: Vec::new(),
             ocean_ids: Vec::new(),
+            natural_wonders: NaturalWonders::new(),
         }
     }
 
@@ -204,6 +211,11 @@ impl Geography {
         self.boundaries
             .iter()
             .any(|boundary| boundary.polygon_ids.contains(&polygon_id))
+    }
+
+    /// Get mutable reference to natural wonders
+    pub fn natural_wonders_mut(&mut self) -> &mut NaturalWonders {
+        &mut self.natural_wonders
     }
 }
 
@@ -302,7 +314,7 @@ impl Planet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::super::entities::PolygonMesh;
+    use crate::world::entities::{Point2D, Polygon, PolygonMesh};
 
     #[test]
     fn test_planet_temperature() {
@@ -325,10 +337,7 @@ mod tests {
         let mut mesh = PolygonMesh::new(4, 4);
         // Add some dummy polygons
         for i in 0..16 {
-            mesh.add_polygon(super::super::entities::Polygon::new(
-                i,
-                vec![Point2D::new(0.0, 0.0)],
-            ));
+            mesh.add_polygon(Polygon::new(i, vec![Point2D::new(0.0, 0.0)]));
         }
 
         let mut geo = Geography::new(mesh);

@@ -47,6 +47,9 @@ noise = "0.9"
 rand = { version = "0.8", features = ["small_rng"] }
 rand_chacha = "0.3"
 
+# Delaunay triangulation for Voronoi generation
+delaunator = "1"
+
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

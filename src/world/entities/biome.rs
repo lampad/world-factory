@@ -35,9 +35,15 @@ pub enum BiomeType {
     // Freshwater
     Freshwater,
     Lake,
+    Swamp,
+
+    // Hills/Mountain variants
+    Hills,
+    Savanna,
 
     // Marine
     Ocean,
+    Volcanic,
     Coastal,
     Reef,
 
@@ -60,6 +66,9 @@ impl BiomeType {
             BiomeType::TemperateSeasonalForest => "Temperate Seasonal Forest",
             BiomeType::Grassland => "Grassland",
             BiomeType::Woodland => "Woodland",
+            BiomeType::Hills => "Hills",
+            BiomeType::Savanna => "Savanna",
+            BiomeType::Swamp => "Swamp",
             BiomeType::Taiga => "Taiga",
             BiomeType::Snow => "Snow",
             BiomeType::Tundra => "Tundra",
@@ -71,6 +80,7 @@ impl BiomeType {
             BiomeType::Reef => "Reef",
             BiomeType::Alpine => "Alpine",
             BiomeType::Mountain => "Mountain",
+            BiomeType::Volcanic => "Volcanic",
         }
     }
 
@@ -87,6 +97,9 @@ impl BiomeType {
             BiomeType::TemperateSeasonalForest => (85, 107, 47),
             BiomeType::Grassland => (124, 252, 0),
             BiomeType::Woodland => (107, 142, 35),
+            BiomeType::Hills => (139, 119, 101),
+            BiomeType::Savanna => (188, 170, 100),
+            BiomeType::Swamp => (47, 79, 79),
             BiomeType::Taiga => (0, 80, 80),
             BiomeType::Snow => (255, 250, 250),
             BiomeType::Tundra => (139, 137, 137),
@@ -98,6 +111,7 @@ impl BiomeType {
             BiomeType::Reef => (255, 127, 80),
             BiomeType::Alpine => (119, 107, 89),
             BiomeType::Mountain => (139, 137, 137),
+            BiomeType::Volcanic => (139, 69, 19),
         }
     }
 
@@ -114,6 +128,9 @@ impl BiomeType {
             BiomeType::TemperateSeasonalForest => 0.5,
             BiomeType::Grassland => 0.5,
             BiomeType::Woodland => 0.45,
+            BiomeType::Hills => 0.4,
+            BiomeType::Savanna => 0.85,
+            BiomeType::Swamp => 0.75,
             BiomeType::Taiga => 0.25,
             BiomeType::Snow => 0.1,
             BiomeType::Tundra => 0.15,
@@ -125,6 +142,7 @@ impl BiomeType {
             BiomeType::Reef => 0.85,
             BiomeType::Alpine => 0.1,
             BiomeType::Mountain => 0.15,
+            BiomeType::Volcanic => 0.7,
         }
     }
 
@@ -141,6 +159,9 @@ impl BiomeType {
             BiomeType::TemperateSeasonalForest => 0.55,
             BiomeType::Grassland => 0.4,
             BiomeType::Woodland => 0.35,
+            BiomeType::Hills => 0.4,
+            BiomeType::Savanna => 0.4,
+            BiomeType::Swamp => 0.9,
             BiomeType::Taiga => 0.5,
             BiomeType::Snow => 0.3,
             BiomeType::Tundra => 0.25,
@@ -152,6 +173,7 @@ impl BiomeType {
             BiomeType::Reef => 1.0,
             BiomeType::Alpine => 0.3,
             BiomeType::Mountain => 0.25,
+            BiomeType::Volcanic => 0.3,
         }
     }
 
@@ -172,13 +194,20 @@ impl BiomeType {
     pub fn is_water(&self) -> bool {
         matches!(
             self,
-            BiomeType::Ocean | BiomeType::Lake | BiomeType::Freshwater | BiomeType::Coastal | BiomeType::Reef
+            BiomeType::Ocean
+                | BiomeType::Lake
+                | BiomeType::Freshwater
+                | BiomeType::Coastal
+                | BiomeType::Reef
         )
     }
 
     /// Is this a cold biome?
     pub fn is_cold(&self) -> bool {
-        matches!(self, BiomeType::Arctic | BiomeType::Snow | BiomeType::Tundra | BiomeType::Taiga)
+        matches!(
+            self,
+            BiomeType::Arctic | BiomeType::Snow | BiomeType::Tundra | BiomeType::Taiga
+        )
     }
 }
 
@@ -222,10 +251,10 @@ impl Biome {
     /// Determine biome type from temperature and precipitation
     pub fn determine_biome(temperature: f64, precipitation: f64, elevation: f64) -> BiomeType {
         // High elevation overrides other factors
-        if elevation > 0.8 {
+        if elevation > 0.75 {
             return BiomeType::Alpine;
         }
-        if elevation > 0.6 {
+        if elevation > 0.55 {
             return BiomeType::Mountain;
         }
 
@@ -234,54 +263,49 @@ impl Biome {
             return BiomeType::Arctic;
         }
         if temperature < 0.25 {
-            if precipitation > 0.4 {
+            if precipitation > 0.35 {
                 return BiomeType::Tundra;
             } else {
                 return BiomeType::Snow;
             }
         }
 
-        // Water biomes
-        if precipitation > 0.95 {
-            return BiomeType::Ocean;
-        }
-
         // Hot climates
         if temperature > 0.85 {
-            if precipitation > 0.7 {
+            if precipitation > 0.65 {
                 BiomeType::TropicalRainforest
-            } else if precipitation > 0.4 {
+            } else if precipitation > 0.35 {
                 BiomeType::TropicalSeasonalForest
-            } else if precipitation > 0.2 {
+            } else if precipitation > 0.15 {
                 BiomeType::TropicalSavanna
             } else {
                 BiomeType::Desert
             }
-        } else if temperature > 0.65 {
+        } else if temperature > 0.6 {
             // Warm temperate
-            if precipitation > 0.7 {
+            if precipitation > 0.65 {
                 BiomeType::TemperateRainforest
-            } else if precipitation > 0.5 {
+            } else if precipitation > 0.45 {
                 BiomeType::TemperateForest
-            } else if precipitation > 0.3 {
+            } else if precipitation > 0.25 {
                 BiomeType::TemperateSeasonalForest
-            } else if precipitation > 0.15 {
+            } else if precipitation > 0.12 {
                 BiomeType::Grassland
             } else {
                 BiomeType::Scrubland
             }
-        } else if temperature > 0.4 {
+        } else if temperature > 0.35 {
             // Cool temperate
-            if precipitation > 0.6 {
+            if precipitation > 0.55 {
                 BiomeType::TemperateForest
-            } else if precipitation > 0.3 {
+            } else if precipitation > 0.25 {
                 BiomeType::Woodland
             } else {
                 BiomeType::Grassland
             }
         } else {
             // Cold temperate/boreal
-            if precipitation > 0.4 {
+            if precipitation > 0.35 {
                 BiomeType::Taiga
             } else {
                 BiomeType::Tundra

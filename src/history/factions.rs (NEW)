@@ -1,0 +1,26 @@
+//! Faction system for World Factory
+//!
+//! Represents organized political entities with territory, goals, and influence.
+
+use crate::history::beings::GovernmentType;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use uuid::Uuid;
+
+/// A faction represents an organized political or cultural entity
+/// with defined territory, goals, and influence in the world.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Faction {
+    pub id: Uuid,
+    pub name: String,
+    pub species: String,
+    pub government_type: GovernmentType,
+    pub goals: Vec<String>,
+    pub influence_rating: f64,
+    pub territory: Vec<u32>,
+    pub resources: HashMap<String, f64>,
+    pub traits: Vec<String>,
+    pub founding_year: i32,
+    pub current_ruler: Option<Uuid>,
+    pub rivals: Vec<Uuid>,
+}

@@ -1,19 +1,16 @@
-# Rust build output
-/target/
+# AI agent logs and metadata
+.ai/
+
+# Dependencies
+target/
 
 # IDE
-.idea/
 .vscode/
-*.swp
-*.swo
-*~
+.idea/
 
 # OS
 .DS_Store
-Thumbs.db
 
-# World Factory
-*.wfw
-
-# Logs
-*.log
+# Build artifacts
+world-factory/
+test-results/

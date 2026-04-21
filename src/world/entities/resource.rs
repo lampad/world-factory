@@ -2,8 +2,8 @@
 //!
 //! Defines natural resources that can be found in different biomes.
 
-use serde::{Deserialize, Serialize};
 use super::BiomeType;
+use serde::{Deserialize, Serialize};
 
 /// A natural resource type
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -81,9 +81,9 @@ impl ResourceType {
             | ResourceType::Sulfur
             | ResourceType::Salt => ResourceCategory::Mineral,
 
-            ResourceType::Coal
-            | ResourceType::Oil
-            | ResourceType::NaturalGas => ResourceCategory::Energy,
+            ResourceType::Coal | ResourceType::Oil | ResourceType::NaturalGas => {
+                ResourceCategory::Energy
+            }
 
             ResourceType::Clay | ResourceType::Timber | ResourceType::Bamboo => {
                 ResourceCategory::Material
@@ -172,7 +172,10 @@ impl ResourceType {
             }
 
             ResourceType::Oil | ResourceType::NaturalGas => {
-                if matches!(biome, BiomeType::Swamp | BiomeType::Coastal | BiomeType::Ocean) {
+                if matches!(
+                    biome,
+                    BiomeType::Swamp | BiomeType::Coastal | BiomeType::Ocean
+                ) {
                     2.5
                 } else {
                     0.2
@@ -246,9 +249,7 @@ impl ResourceType {
             ResourceType::Grain => {
                 if matches!(
                     biome,
-                    BiomeType::Grassland
-                        | BiomeType::TemperateSeasonalForest
-                        | BiomeType::Savanna
+                    BiomeType::Grassland | BiomeType::TemperateSeasonalForest | BiomeType::Savanna
                 ) {
                     2.0
                 } else {
@@ -349,7 +350,15 @@ pub struct Resource {
 
 impl Resource {
     /// Create a new resource
-    pub fn new(resource_type: ResourceType, polygon_id: u32, abundance: f64, is_surface: bool) -> Self {
+    pub fn new(
+        resource_type: ResourceType,
+        polygon_id: u32,
+        abundance: f64,
+        is_surface: bool,
+    ) -> Self {
+        // Default depth for subsurface resources
+        let depth: f64 = if is_surface { 0.0 } else { 0.5 };
+
         // Accessibility based on abundance and surface
         let accessibility = if is_surface {
             abundance * 0.9
@@ -422,18 +431,18 @@ impl ResourceDeposit {
 
     /// Check if contains a resource type
     pub fn contains(&self, resource_type: ResourceType) -> bool {
-        self.resources.iter().any(|r| r.resource_type == resource_type)
+        self.resources
+            .iter()
+            .any(|r| r.resource_type == resource_type)
     }
 
     /// Get most valuable resource
     pub fn most_valuable(&self) -> Option<&Resource> {
-        self.resources
-            .iter()
-            .max_by(|a, b| {
-                (a.abundance * a.accessibility)
-                    .partial_cmp(&(b.abundance * b.accessibility))
-                    .unwrap()
-            })
+        self.resources.iter().max_by(|a, b| {
+            (a.abundance * a.accessibility)
+                .partial_cmp(&(b.abundance * b.accessibility))
+                .unwrap()
+        })
     }
 }
 

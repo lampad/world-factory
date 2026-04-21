@@ -2,9 +2,9 @@
 //!
 //! Handles saving and loading worlds to/from tarball archives.
 
+#[allow(dead_code)]
 pub mod storage;
 
-pub use storage::{Storage, StorageError};
+#[allow(dead_code)]
+pub use storage::{Storage, StorageError, WorldMetadata};
 
-/// Re-export World type for convenience
-pub use crate::World;
